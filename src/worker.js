@@ -388,8 +388,7 @@ async function handleApi(request, env) {
     if (typeof body.showAstrology !== 'boolean') return json({ error: 'Chart visibility must be selected.' }, 400);
     await query(sql, [
       'INSERT INTO graha_profiles (user_id, sun_sign, moon_sign, ascendant, chart_system, show_astrology, updated_at) VALUES (',
-      ', ', ', ', ', ', ', ', ', ', now()) ' +
-      'ON CONFLICT (user_id) DO UPDATE SET sun_sign = EXCLUDED.sun_sign, ' +
+      ', ', ', ', ', ', ', ', ', ', ') ON CONFLICT (user_id) DO UPDATE SET sun_sign = EXCLUDED.sun_sign, ' +
       'moon_sign = EXCLUDED.moon_sign, ascendant = EXCLUDED.ascendant, ' +
       'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = now()'
     ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology);
@@ -434,7 +433,7 @@ async function handleApi(request, env) {
     const answerId = crypto.randomUUID();
     await query(sql, [
       'INSERT INTO graha_answers (id, question_id, body, author_id, created_at) VALUES (',
-      ', ', ', ', ', ', now())'
+      ', ', ', ', ', ', ', now())'
     ], answerId, questionId, answerText, user.id);
     return json({ answer: {
       id: answerId, questionId, text: answerText, authorId: user.id,
