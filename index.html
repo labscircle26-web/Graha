@@ -748,6 +748,7 @@ function profileEditor(u,isAstro){
  <label style="grid-column:1/-1">Bio<textarea id="pf-bio" maxlength="240" placeholder="A little about you...">${esc(u.bio||'')}</textarea></label>
  <label>Preferred chart format<select id="pf-chartPreference"><option value="north"${(u.chartPreference||'north')==='north'?' selected':''}>Vedic · North Indian</option><option value="south"${u.chartPreference==='south'?' selected':''}>Vedic · South Indian</option><option value="western"${u.chartPreference==='western'?' selected':''}>Western</option></select></label>
  ${isAstro?`<div class="editor-section">Professional details</div>${field('system','Astrology system',u.t,'Vedic, Western, KP...')}${field('specialties','Specialisations',u.s,'Career, relationships, transits')}${field('experience','Years of experience',u.experience,'e.g. 8','number')}`:`${field('interests','Astrology interests',u.interests,'Vedic, transits, learning')}`}
+ ${profileChartEditor(u)}
  <div class="editor-section">Links</div>
  ${field('web','Website',lk.web,'https://')}${field('ig','Instagram username',lk.ig,'username')}${field('x','X username',lk.x,'username')}${field('yt','YouTube handle',lk.yt,'channel handle')}
  ${isAstro?`<div class="editor-section">Consultation availability</div><label>Availability<select id="pf-status"><option value="open"${u.st!=='busy'?' selected':''}>Available for questions</option><option value="busy"${u.st==='busy'?' selected':''}>Not available right now</option></select></label>`:''}
@@ -767,6 +768,77 @@ function saveProfile(){
  try{localStorage.setItem('graha-profile',JSON.stringify(u))}catch(e){toast('Profile could not be saved on this device');return false}
  return true;
 }
+
+function reputationLevel(points){
+ if(points>=250)return 'Community mentor';
+ if(points>=100)return 'Trusted guide';
+ if(points>=25)return 'Helpful contributor';
+ if(points>=5)return 'Helpful voice';
+ return 'New contributor';
+}
+function profileChartSummary(u){
+ const values=[u.sunSign,u.moonSign,u.ascendant];
+ if(u.showAstrology!==true||!values.some(Boolean))return '';
+ const cell=(label,value)=>'<div class="profile-chart-cell"><span>'+label+'</span><strong>'+esc(value||'Not added')+'</strong></div>';
+ return '<section class="profile-chart-card"><div class="profile-chart-heading"><span>Astrology snapshot</span><span class="profile-chart-system">'+esc(u.chartSystem||'Vedic')+' · Shared by member</span></div><div class="profile-chart-grid">'+cell('Sun sign',u.sunSign)+cell('Moon sign',u.moonSign)+cell('Lagna / Ascendant',u.ascendant)+'</div></section>';
+}
+function profileReputationCard(u){
+ if(!u.accountId)return '';
+ const rep=S.reputationByUser[u.accountId];
+ if(!rep)return '<section class="profile-reputation-card"><div class="profile-reputation-heading">Community reputation</div><p class="reputation-muted">Loading contribution score…</p></section>';
+ const badges=rep.badges&&rep.badges.length?rep.badges:[reputationLevel(Number(rep.points||0))];
+ return '<section class="profile-reputation-card"><div class="profile-reputation-heading"><span>Community reputation</span><span class="profile-chart-system">'+esc(reputationLevel(Number(rep.points||0)))+'</span></div><div class="profile-reputation-grid"><div class="profile-reputation-stat"><strong>'+Number(rep.points||0)+'</strong><span>Reputation points</span></div><div class="profile-reputation-stat"><strong>'+Number(rep.helpfulAnswers||0)+'</strong><span>Answers marked helpful</span></div></div><div class="profile-reputation-badges">'+badges.map(x=>'<span class="reputation-badge">'+esc(x)+'</span>').join('')+'</div><p class="reputation-muted">Earn 5 points whenever another member marks one of your answers helpful.</p></section>';
+}
+function profileChartEditor(u){
+ const signField=(id,label,value)=>'<label>'+label+'<select id="pf-'+id+'"><option value="">Not added</option>'+ZODIAC_SIGNS.map(sign=>'<option value="'+sign+'"'+(value===sign?' selected':'')+'>'+sign+'</option>').join('')+'</select></label>';
+ return '<div class="editor-section">Astrology snapshot</div>'+
+ '<label>Chart system<select id="pf-chartSystem"><option value="Vedic"'+((u.chartSystem||'Vedic')==='Vedic'?' selected':'')+'>Vedic</option><option value="Western"'+(u.chartSystem==='Western'?' selected':'')+'>Western</option><option value="KP"'+(u.chartSystem==='KP'?' selected':'')+'>KP</option></select></label>'+
+ signField('sunSign','Sun sign',u.sunSign)+signField('moonSign','Moon sign',u.moonSign)+signField('ascendant','Lagna / Ascendant',u.ascendant)+
+ '<label class="profile-chart-toggle"><input id="pf-showAstrology" type="checkbox"'+(u.showAstrology===true?' checked':'')+'> Show this astrology snapshot on my public profile</label>'+
+ '<p class="reputation-muted" style="grid-column:1/-1">Only these three placements are shared. Your birth date, exact time and birthplace are not displayed here.</p>';
+}
+function weeklyLeaderboard(){
+ const leaders=S.weeklyLeaders||[];
+ const rows=leaders.map((u,i)=>'<div class="weekly-leader"><span class="weekly-leader-rank">'+(i+1)+'</span><span class="weekly-leader-name">'+esc(u.name||'Member')+'</span><span class="weekly-leader-points">'+Number(u.points||0)+' pts</span></div>').join('');
+ return '<section class="weekly-leaderboard"><h3>Weekly contributors <span class="profile-chart-system">Last 7 days</span></h3><p class="weekly-leaderboard-subtitle">Ranked by helpful votes received.</p>'+(rows||'<p class="reputation-muted">No helpful votes yet. The leaderboard will appear as answers receive feedback.</p>')+'</section>';
+}
+async function loadPublicProfileData(userId,key){
+ if(!userId)return;
+ try{
+  const results=await Promise.all([
+   fetch('/api/profile/astrology/'+encodeURIComponent(userId),{credentials:'include',cache:'no-store'}).catch(()=>null),
+   fetch('/api/reputation/'+encodeURIComponent(userId),{credentials:'include',cache:'no-store'}).catch(()=>null)
+  ]);
+  const profileResponse=results[0],reputationResponse=results[1],u=U[key];
+  if(profileResponse&&profileResponse.ok&&u){
+   const value=await profileResponse.json().catch(()=>({}));
+   if(value.profile)Object.assign(u,value.profile);
+  }
+  if(reputationResponse&&reputationResponse.ok){
+   const value=await reputationResponse.json().catch(()=>({}));
+   S.reputationByUser[userId]=value.stats||{points:0,helpfulVotes:0,helpfulAnswers:0,badges:[]};
+   if(Array.isArray(value.weeklyLeaders))S.weeklyLeaders=value.weeklyLeaders;
+  }
+  if(S.view==='me'&&S.profileUser===key)render();
+ }catch(error){/* Profile enrichment is optional; the main community remains usable. */}
+}
+async function loadCommunityAnswers(){
+ try{
+  const response=await fetch('/api/community/answers',{credentials:'include',cache:'no-store'});
+  if(!response.ok)return;
+  const result=await response.json();
+  S.qs.forEach(q=>q.a=q.a.filter(answer=>!answer.persisted));
+  (result.answers||[]).forEach(answer=>{
+   const question=S.qs.find(q=>String(q.id)===String(answer.questionId));
+   if(!question)return;
+   const authorKey=String(answer.authorId)===String(cosmiAuthUser&&cosmiAuthUser.id)?'you':'member_'+answer.authorId;
+   if(!U[authorKey])U[authorKey]={n:answer.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};
+   U[authorKey].accountId=answer.authorId;
+   question.a.push({id:answer.id,b:authorKey,t:answer.text,persisted:true,helpfulCount:answer.helpfulCount||0,helpfulByMe:answer.helpfulByMe===true,authorId:answer.authorId});
+  });
+  if(S.view==='ask')render();
+ }catch(error){/* Persisted answer history is optional until the API is reachable. */}
+}
 function me(){
  const uid=S.profileUser||'you',u=U[uid]||U.you,isMine=uid==='you',isAstro=isMine?S.role==='astrologer':!!u.t&&u.t!=='Seeker';
  const mine=S.posts.filter(p=>p.a===uid).sort((a,b)=>b.id-a.id);
@@ -775,7 +847,7 @@ function me(){
  const developerShortcut=isMine&&cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true?'<button class="btn ghost developer-shortcut" data-act="nav" data-id="developer">Open Developer Console</button>':'';
  const roleControl=isMine?`<div class="profile-role-control"><span>Account type</span><div class="seg">${['seeker','astrologer'].map(r=>`<button data-act="role" data-id="${r}" class="${S.role===r?'on':''}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}</div></div>`:'';
  const top=`<section class="profile-cover"><span class="profile-cover-mark">VAANI · YOUR COSMOS</span></section><div class="profile-main"><div class="profile-identity"><div class="profile-avatar-wrap">${av(uid)}</div><div class="profile-actions">${isMine?`<button class="btn ghost" data-act="editProfile">${S.ed?'Close editor':'Edit profile'}</button>`:`<button class="btn ${S.fol.has(uid)?'on':'ghost'}" data-act="fol" data-id="${uid}">${S.fol.has(uid)?'Following':'Follow'}</button>`}</div></div>
- <h2 class="profile-title">${esc(u.n)}${isAstro&&verified?ICON:''}</h2><div class="profile-handle">@${esc(u.h||'username')}</div>${badges}
+ <h2 class="profile-title">${esc(u.n)}${isAstro&&verified?ICON:''}</h2><div class="profile-handle">@${esc(u.h||'username')}</div>${badges}${profileChartSummary(u)}${profileReputationCard(u)}
  ${u.bio?'<p class="profile-bio">'+esc(u.bio)+'</p>':'<p class="profile-bio hint">'+(isMine?'Add a bio to introduce yourself to the Vaani community.':'No bio added yet.')+'</p>'}
  <div class="profile-meta">${u.location?'<span>⌖ '+esc(u.location)+'</span>':''}${isAstro&&u.s?'<span>✧ '+esc(u.s)+'</span>':''}${isAstro&&u.experience?'<span>◷ '+esc(u.experience)+' years experience</span>':''}${isAstro?stT(u):''}</div>
  ${roleControl}${developerShortcut}<div class="profile-stats"><span class="profile-stat"><strong>${postCount}</strong> Posts</span><span class="profile-stat"><strong>${followers}</strong> Followers</span><span class="profile-stat"><strong>${following}</strong> Following</span></div></div>`;
