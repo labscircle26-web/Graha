@@ -274,6 +274,22 @@ select option{background:var(--surface);color:var(--ink)}
 .profile-info-card h3{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .profile-info-card p{margin:0;font-size:16px;overflow-wrap:anywhere}
 .profile-note{grid-column:1/-1;color:var(--muted);font:13px var(--ui);margin:10px 0 0}
+.trend-panel{padding:20px 22px;border-bottom:1px solid var(--line)}
+.trend-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.trend-panel-head h2{margin:0;font:600 22px var(--body)}
+.trend-panel-head p{margin:3px 0 0;color:var(--muted);font:12px var(--ui)}
+.trend-refresh{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:7px 11px;color:var(--muted);font:600 12px var(--ui)}
+.trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.trend-topic{display:block;width:100%;min-width:0;text-align:left;border:1px solid var(--line);border-radius:15px;padding:13px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 72%,var(--bg)));color:var(--ink);transition:border-color .18s,transform .18s}
+.trend-topic:hover{border-color:color-mix(in srgb,var(--accent) 65%,var(--line));transform:translateY(-1px)}
+.trend-topic-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trend-topic-rank{color:var(--accent);font:700 11px var(--ui)}
+.trend-topic-signal{color:#D9A84C;font:600 10px var(--ui);text-transform:uppercase;letter-spacing:.07em}
+.trend-topic strong{display:block;margin:8px 0 3px;font:600 17px var(--ui);overflow-wrap:anywhere}
+.trend-topic small{display:block;color:var(--muted);font:12px var(--ui)}
+.trend-empty{padding:22px 12px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font:13px var(--ui);text-align:center}
+.trend-feed-heading{padding:16px 22px 5px;color:var(--muted);font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:700px){.trend-panel{padding:16px}.trend-grid{gap:8px}.trend-topic{padding:11px}.trend-topic strong{font-size:15px}.trend-feed-heading{padding:14px 16px 5px}}
 .profile-chart-card{margin:16px 26px;padding:17px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:17px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface))}
 .profile-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font:600 15px var(--ui)}
 .profile-chart-system{font:500 11px var(--ui);color:var(--muted);letter-spacing:.04em}
@@ -539,6 +555,7 @@ try{const savedProfile=JSON.parse(localStorage.getItem('graha-profile')||'null')
 Object.values(U).forEach(u=>{if(!['north','south','western'].includes(u.chartPreference))u.chartPreference=u.t==='Western'?'western':'north'});
 const TAGS=['General Astrology','Vedic','Western','KP Astrology','Transits','Chart Analysis','Dasha','Muhurta','Synastry','Career & Finance','Relationships','Learning'];
 const ZODIAC_SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const TREND_TERMS=['Rahu','Ketu','Saturn','Jupiter','Mars','Venus','Mercury','Sun','Moon','Retrograde','Eclipse','Nakshatra','Dasha','Yoga','Yogas','Muhurta','Synastry','Lagna','Ascendant'];
 const S={view:'home',tab:'explore',role:'seeker',pro:false,astrologerEntitled:false,isDeveloper:false,profileUser:'you',profileTab:'posts',topPanel:null,composeOpen:false,tag:null,fol:new Set(['meera']),liked:new Set(),rp:new Set(),menu:null,quote:null,fc:false,pin:null,ed:false,draft:'',threadMode:false,threadDrafts:[''],ptags:[],mediaDraft:[],qd:'',qtag:'Career',ad:{},trends:[],trendsLoaded:false,trendsLoading:false,
 posts:[{id:1,a:'meera',t:`Saturn’s long stay in Pisces keeps testing how we build things. In Vedic terms, watch your 10th house and your Saturn dasha before you change jobs.`,g:['Saturn','Career','Vedic'],f:1,l:41,r:6,w:'2h'},
 {id:2,a:'daniel',t:`Synastry tip: don’t stop at Sun signs. Compare Moon to Moon and Venus to Mars first. That’s where day-to-day chemistry shows up.`,g:['Synastry','Moon','Western'],l:67,r:12,w:'5h'},
@@ -674,6 +691,45 @@ function createRahuReply(text,authorId,postId){
 
 function post(p){if(p.rp){const o=S.posts.find(x=>x.id===p.rp);return o?`<div class="rpl">${IRP}You reposted</div>`+post(o):''}return `<article class="post${p.f?' fcp':''}">${av(p.a)}<div class="bd">${S.pin===p.id&&p.a==='you'?`<div class="fl">${IPIN}Pinned</div>`:''}${p.f?`<div class="fl">${ISTAR}Forecast</div>`:''}${nm(p.a,' · '+p.w)}${p.threadId?`<div class="thread-indicator">Thread · ${p.threadPart} of ${p.threadTotal}</div>`:''}<div class="txt">${esc(p.t)}</div>${qt(p.q)}${p.images?.length?`<div class="post-gallery"><div class="gallery-track">${p.images.map((src,i)=>`<button class="gallery-image" type="button" data-act="viewImage" data-id="${p.id}" data-index="${i}"><img src="${src}" alt="Post image ${i+1}"></button>`).join('')}</div><div class="gallery-meta"><span>Photos</span><span class="gallery-count">1/${p.images.length}</span></div></div>`:''}<div class="tg">${p.g.map(g=>`<b>${g}</b>`).join('')}</div>
 <div class="acts"><span>${p.r} replies</span><span class="rpw"><button data-act="rpm" data-id="${p.id}" class="${S.rp.has(p.id)?'on2':''}" aria-haspopup="menu" aria-expanded="${S.menu===p.id}" aria-label="Repost or quote">${IRP}<span>${((p.s||0)+(S.rp.has(p.id)?1:0))||''}</span></button>${S.menu===p.id?`<div class="menu" role="menu"><button role="menuitem" data-act="rp" data-id="${p.id}">${IRP}${S.rp.has(p.id)?'Undo repost':'Repost'}</button><button role="menuitem" data-act="quote" data-id="${p.id}">${IQ}Quote</button></div>`:''}</span><button data-act="like" data-id="${p.id}" class="${S.liked.has(p.id)?'on':''}" aria-pressed="${S.liked.has(p.id)}">${IH}<span>${p.l+(S.liked.has(p.id)?1:0)}</span></button>${p.a==='you'&&S.role==='astrologer'&&!p.rp?`<button data-act="pin" data-id="${p.id}" class="${S.pin===p.id?'on2':''}" aria-pressed="${S.pin===p.id}" aria-label="Pin to profile">${IPIN}</button>`:''}</div>${rahuReply(p)}</div></article>`}
+function extractTrendTopics(text,tags=[]){
+ const source=String(text||'');
+ const found=[];
+ [...tags,...TREND_TERMS].forEach(topic=>{
+  const safe=String(topic||'').replace(/[.*+?^${}()|[\]\\]/g,'\\function home(){');
+  if(safe&&new RegExp('(?:^|[^a-z])'+safe+'(?:$|[^a-z])','i').test(source)&&!found.some(x=>x.toLowerCase()===String(topic).toLowerCase()))found.push(String(topic));
+ });
+ return found.slice(0,8);
+}
+function localTrendStats(){
+ const map=new Map();
+ const add=(topic,type)=>{const key=String(topic||'').trim();if(!key)return;const id=key.toLowerCase();const row=map.get(id)||{topic:key,postCount:0,questionCount:0,engagementCount:0,trendScore:0};if(type==='post'){row.postCount++;row.trendScore+=3}else if(type==='question'){row.questionCount++;row.trendScore+=2}map.set(id,row)};
+ S.posts.forEach(p=>extractTrendTopics(p.t,p.g||[]).forEach(t=>{add(t,'post');const row=map.get(t.toLowerCase());row.engagementCount+=Number(p.l||0)+Number(p.r||0);row.trendScore+=Math.min(8,Math.floor((Number(p.l||0)+Number(p.r||0))/10))}));
+ S.qs.forEach(q=>extractTrendTopics(q.t,[q.g]).forEach(t=>add(t,'question')));
+ return [...map.values()];
+}
+function getTrendingTopics(){
+ const map=new Map();
+ (S.trends||[]).forEach(row=>map.set(String(row.topic).toLowerCase(),{...row}));
+ localTrendStats().forEach(local=>{const id=local.topic.toLowerCase(),existing=map.get(id);if(!existing)map.set(id,local);else{existing.postCount=Math.max(Number(existing.postCount||0),local.postCount);existing.questionCount=Math.max(Number(existing.questionCount||0),local.questionCount);existing.engagementCount=Math.max(Number(existing.engagementCount||0),local.engagementCount);existing.trendScore=Math.max(Number(existing.trendScore||0),local.trendScore)}});
+ return [...map.values()].sort((a,b)=>Number(b.trendScore||0)-Number(a.trendScore||0)||Number(b.postCount||0)-Number(a.postCount||0)).slice(0,10);
+}
+function trendingPanel(){
+ const topics=getTrendingTopics();
+ const cards=topics.map((item,index)=>'<button class="trend-topic" data-act="trendingTopic" data-id="'+esc(item.topic)+'"><span class="trend-topic-top"><span class="trend-topic-rank">#'+(index+1)+'</span><span class="trend-topic-signal">'+(index===0?'Most discussed':'Trending')+'</span></span><strong>'+esc(item.topic)+'</strong><small>'+Number(item.postCount||0)+' posts · '+Number(item.questionCount||0)+' questions · '+Number(item.engagementCount||0)+' interactions</small></button>').join('');
+ return '<section class="trend-panel"><div class="trend-panel-head"><div><h2>Trending Astrology</h2><p>Topics gaining attention across Graha · last 7 days</p></div><button class="trend-refresh" data-act="refreshTrends">'+(S.trendsLoading?'Updating…':'Refresh')+'</button></div>'+(cards?'<div class="trend-grid">'+cards+'</div>':'<div class="trend-empty">No trend activity yet. Start a discussion and astrology topics will appear here.</div>')+'</section>';
+}
+async function loadTrendingTopics(){
+ if(S.trendsLoading)return;
+ S.trendsLoading=true;
+ try{const response=await fetch('/api/trends',{credentials:'include',cache:'no-store'});if(response.ok){const result=await response.json();S.trends=Array.isArray(result.trends)?result.trends:[];S.trendsLoaded=true}}
+ catch(error){S.trendsLoaded=false}
+ finally{S.trendsLoading=false;if(S.view==='home'&&S.tab==='trending')render()}
+}
+function trackTrendActivity(topics,eventType,subjectId){
+ const clean=[...new Set((topics||[]).map(x=>String(x||'').trim()).filter(Boolean))].slice(0,8);
+ if(!cosmiSignedIn()||!clean.length||!subjectId)return;
+ fetch('/api/trends/activity',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({topics:clean,eventType,subjectId:String(subjectId)})}).then(response=>{if(response.ok)loadTrendingTopics()}).catch(()=>{});
+}
 function home(){let L=S.posts.filter(p=>(S.tab==='explore'||S.fol.has(p.a)||p.a==='you')&&(!S.tag||p.g.includes(S.tag)));
 return `<div class="tabs"><button data-act="tab" data-id="explore" class="${S.tab==='explore'?'on':''}">Explore</button><button data-act="tab" data-id="following" class="${S.tab==='following'?'on':''}">Following</button></div>
 ${S.composeOpen?'<div class="compose-backdrop" data-act="closeComposer"></div>':''}<div class="box composer-box ${S.composeOpen?'compose-open':''}">${S.composeOpen?'<div class="compose-modal-head"><strong>Create a post</strong><button type="button" data-act="closeComposer" aria-label="Close post editor">×</button></div>':''}<div style="flex:1;min-width:0"><textarea id="draft" maxlength="280" placeholder="Share thoughts…" aria-label="Share thoughts">${esc(S.threadMode?S.threadDrafts[0]||'':S.draft)}</textarea><div class="composer-tools"><span id="charCount" class="char-count">${(S.threadMode?S.threadDrafts[0]||'':S.draft).length}/280</span><button type="button" class="thread-toggle ${S.threadMode?'on':''}" data-act="threadMode">${S.threadMode?'Thread mode on':'Write a thread'}</button></div><div class="media-preview">${S.mediaDraft.map((src,i)=>`<div class="media-preview-item"><img src="${src}" alt="Selected photo ${i+1}"><button type="button" data-act="removeImage" data-id="${i}">×</button></div>`).join('')}</div>${S.threadMode?S.threadDrafts.slice(1).map((part,i)=>`<div class="thread-part"><span class="thread-part-label">Thread post ${i+2}</span><textarea maxlength="280" data-thread-index="${i+1}" placeholder="Continue your thread…">${esc(part)}</textarea><span class="char-count">${part.length}/280</span></div>`).join('')+`<button type="button" class="thread-add" data-act="addThreadPart">+ Add another post</button>`:''}${S.quote?qt(S.quote,1):''}
