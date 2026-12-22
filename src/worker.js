@@ -486,12 +486,12 @@ async function handleApi(request, env) {
     const subjectId = String(body.subjectId || '').trim();
     if (!['post','question','like','repost'].includes(eventType)) return json({ error: 'Invalid trend activity type.' }, 400);
     if (!subjectId || subjectId.length > 80) return json({ error: 'Invalid activity reference.' }, 400);
-    const normalized = [...new Set(topics.map(value => String(value || '').trim().replace(/^#/, '').slice(0, 40)).filter(value => /^[\\p{L}\\p{N} _.'-]{1,40}$/u.test(value)))];
+    const normalized = [...new Set(topics.map(value => String(value || '').trim().replace(/^#/, '').slice(0, 40)).filter(value => /^[A-Za-z0-9 &.'-]{1,40}$/.test(value)))];
     if (!normalized.length) return json({ ok: true, recorded: 0 });
     for (const topic of normalized) {
       await query(sql, [
         'INSERT INTO graha_trend_events (id, topic, event_type, subject_id, actor_id, created_at) VALUES (',
-        ', ', ', ', ', ', ', now()) ON CONFLICT (actor_id, subject_id, topic, event_type) DO NOTHING'
+        ', ', ', ', ', ', ', ', ', now()) ON CONFLICT (actor_id, subject_id, topic, event_type) DO NOTHING'
       ], crypto.randomUUID(), topic, eventType, subjectId, user.id);
     }
     return json({ ok: true, recorded: normalized.length });
