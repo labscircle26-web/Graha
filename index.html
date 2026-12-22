@@ -273,31 +273,16 @@ select option{background:var(--surface);color:var(--ink)}
 .profile-info-card{padding:15px 16px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--surface) 75%,transparent);min-width:0}
 .profile-info-card h3{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .profile-info-card p{margin:0;font-size:16px;overflow-wrap:anywhere}
-.profile-chart-card,.profile-reputation-card,.weekly-leaderboard{margin:16px 26px;padding:17px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:17px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface))}
-.profile-chart-heading,.profile-reputation-heading,.weekly-leaderboard h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font:600 15px var(--ui)}
+.profile-note{grid-column:1/-1;color:var(--muted);font:13px var(--ui);margin:10px 0 0}
+.profile-chart-card{margin:16px 26px;padding:17px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:17px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface))}
+.profile-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font:600 15px var(--ui)}
 .profile-chart-system{font:500 11px var(--ui);color:var(--muted);letter-spacing:.04em}
 .profile-chart-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .profile-chart-cell{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 40%,transparent);min-width:0}
-.profile-chart-cell span,.profile-reputation-stat span{display:block;color:var(--muted);font:500 11px var(--ui);text-transform:uppercase;letter-spacing:.06em}
+.profile-chart-cell span{display:block;color:var(--muted);font:500 11px var(--ui);text-transform:uppercase;letter-spacing:.06em}
 .profile-chart-cell strong{display:block;margin-top:3px;font:600 16px var(--ui);overflow-wrap:anywhere}
-.profile-reputation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.profile-reputation-stat{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
-.profile-reputation-stat strong{display:block;font:700 22px var(--ui);color:var(--accent)}
-.profile-reputation-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
-.reputation-badge{display:inline-flex;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:999px;color:var(--accent);font:600 11px var(--ui)}
-.reputation-muted{color:var(--muted);font:13px var(--ui);margin:10px 0 0}
 .profile-chart-toggle{grid-column:1/-1!important;display:flex!important;align-items:center;gap:9px!important;padding:11px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink)!important}
 .profile-chart-toggle input{accent-color:var(--accent);width:17px;height:17px}
-.answer-feedback{display:flex;align-items:center;gap:10px;margin-top:7px;font:500 12px var(--ui);color:var(--muted)}
-.answer-feedback button{border:1px solid var(--line);border-radius:999px;background:transparent;padding:4px 10px;color:var(--muted);font:600 12px var(--ui)}
-.answer-feedback button:disabled{opacity:.7;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
-.weekly-leaderboard{margin:18px 18px}
-.weekly-leaderboard h3{margin-bottom:5px}
-.weekly-leaderboard-subtitle{margin:0 0 12px;color:var(--muted);font:12px var(--ui)}
-.weekly-leader{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font:500 13px var(--ui)}
-.weekly-leader-rank{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font:700 11px var(--ui)}
-.weekly-leader-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.weekly-leader-points{color:var(--accent);font:700 12px var(--ui)}
 .profile-editor{margin:18px 26px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:18px;background:var(--surface)}
 .profile-editor h3{margin:0 0 14px;font:600 19px var(--ui)}
 .profile-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -311,7 +296,7 @@ select option{background:var(--surface);color:var(--ink)}
 .profile-empty{padding:45px 22px;text-align:center;color:var(--muted);font-style:italic}
 .profile-open{border:0;background:none;padding:0;color:inherit;text-align:left;cursor:pointer;display:inline;font:inherit}
 .profile-open:hover{color:var(--accent)}
-@media(max-width:700px){.profile-cover{height:150px}.profile-main{padding:0 16px 18px}.profile-identity{margin-top:-42px;align-items:flex-end}.profile-avatar-wrap{width:90px;height:90px}.profile-avatar-wrap .av{font-size:31px}.profile-title{font-size:25px}.profile-actions{padding-bottom:2px}.profile-stats{gap:18px}.profile-about{padding:16px;grid-template-columns:1fr}.profile-editor{margin:14px 16px;padding:14px}.profile-editor-grid{grid-template-columns:1fr}.profile-tabs{top:52px}.profile-feed-heading{padding:12px 16px}.profile-chart-card,.profile-reputation-card{margin:14px 16px}.profile-chart-grid{grid-template-columns:1fr 1fr}.weekly-leaderboard{margin:16px}}
+@media(max-width:700px){.profile-cover{height:150px}.profile-main{padding:0 16px 18px}.profile-identity{margin-top:-42px;align-items:flex-end}.profile-avatar-wrap{width:90px;height:90px}.profile-avatar-wrap .av{font-size:31px}.profile-title{font-size:25px}.profile-actions{padding-bottom:2px}.profile-stats{gap:18px}.profile-about{padding:16px;grid-template-columns:1fr}.profile-editor{margin:14px 16px;padding:14px}.profile-editor-grid{grid-template-columns:1fr}.profile-tabs{top:52px}.profile-feed-heading{padding:12px 16px} .profile-chart-card{margin:14px 16px}.profile-chart-grid{grid-template-columns:1fr 1fr}.weekly-leaderboard{margin:16px}}
 
 @media(max-width:700px){
 .composer-box{display:none!important}
@@ -735,19 +720,10 @@ function ask(){
  const isAstrologer=S.role==='astrologer';
  let html='<div class="box">'+av('you')+'<div style="flex:1"><textarea id="qd" placeholder="Ask a question. Add your birth details if you want a personal answer." aria-label="Your question">'+esc(S.qd)+'</textarea><div class="row"><select id="qtag" aria-label="Category">'+opts(TAGS,S.qtag)+'</select><button class="btn" data-act="ask">Ask question</button></div></div></div>';
  html+=S.qs.map(q=>{
-  const answers=q.a.map(x=>{
-   let feedback='';
-   if(x.id){
-    feedback='<div class="answer-feedback"><span>'+Number(x.helpfulCount||0)+' helpful</span>';
-    if(x.b!=='you'&&cosmiSignedIn())feedback+='<button data-act="helpful" data-id="'+esc(x.id)+'" data-question="'+esc(q.id)+'" '+(x.helpfulByMe?'disabled':'')+'>'+(x.helpfulByMe?'Marked helpful':'Mark helpful')+'</button>';
-    feedback+='</div>';
-   }
-   return '<div class="ans">'+nm(x.b)+'<p>'+esc(x.t)+'</p>'+feedback+'</div>';
-  }).join('');
+  const answers=q.a.map(x=>'<div class="ans">'+nm(x.b)+'<p>'+esc(x.t)+'</p></div>').join('');
   return '<section class="q">'+nm(q.b)+' <span class="hint">· '+esc(q.g)+'</span><h3>'+esc(q.t)+'</h3>'+(answers||'<div class="hint">No answers yet.</div>')+
    (isAstrologer?'<div class="ainp"><input data-q="'+esc(q.id)+'" value="'+esc(S.ad[q.id]||'')+'" placeholder="Write your answer" aria-label="Your answer"><button class="btn" data-act="ans" data-id="'+esc(q.id)+'">Answer</button></div>':'<div class="hint" style="margin-top:8px">Only astrologer accounts can answer. Sign in with an astrologer account to contribute.</div>')+'</section>';
  }).join('');
- html+=weeklyLeaderboard();
  return html;
 }
 function pros(){return ['meera','daniel','arjun','lena'].map(id=>{const u=U[id];return `<div class="pro">${av(id)}<div class="bd">${nm(id)}<div class="hint">${u.t} · ${u.s}</div>${u.bio?`<div class="bio">${esc(u.bio)}</div>`:''}${stT(u)}${lks(u.lk)}<div style="margin-top:10px"><button class="btn ghost" data-act="viewProfile" data-id="${id}">View profile</button></div></div><button class="btn ${S.fol.has(id)?'on':'ghost'}" data-act="fol" data-id="${id}">${S.fol.has(id)?'Following':'Follow'}</button></div>`}).join('')}
@@ -849,7 +825,7 @@ async function loadCommunityAnswers(){
    const authorKey=String(answer.authorId)===String(cosmiAuthUser&&cosmiAuthUser.id)?'you':'member_'+answer.authorId;
    if(!U[authorKey])U[authorKey]={n:answer.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};
    U[authorKey].accountId=answer.authorId;
-   question.a.push({id:answer.id,b:authorKey,t:answer.text,persisted:true,helpfulCount:answer.helpfulCount||0,helpfulByMe:answer.helpfulByMe===true,authorId:answer.authorId});
+   question.a.push({id:answer.id,b:authorKey,t:answer.text,persisted:true,authorId:answer.authorId});
   });
   if(S.view==='ask')render();
  }catch(error){/* Persisted answer history is optional until the API is reachable. */}
@@ -1013,7 +989,7 @@ else if(a==='like')S.liked.has(+id)?S.liked.delete(+id):S.liked.add(+id);
 else if(a==='chooseImages'){$('#postImages')?.click()}else if(a==='removeImage'){S.mediaDraft.splice(+id,1)}else if(a==='viewImage'){const p=S.posts.find(x=>x.id===+id),src=p?.images?.[+b.dataset.index];if(src){const modal=$('#imageViewer');modal.innerHTML='<button class="image-viewer-close" data-act="closeImage">×</button><img src="'+src+'" alt="Expanded post photo">';modal.hidden=false}}else if(a==='closeImage'){$('#imageViewer').hidden=true}else if(a==='post'){const parts=S.threadMode?S.threadDrafts.map(x=>x.trim()):[S.draft.trim()];if(!parts[0]&&!S.mediaDraft.length){toast('Write something or add a photo');return}if(parts.some(x=>x.length>280)){toast('Each thread post must be 280 characters or less');return}if(S.threadMode&&parts.some(x=>!x)){toast('Complete or remove empty thread posts');return}const threadId=parts.length>1?Date.now():null;const created=parts.map((t,i)=>{const id=threadId?threadId+i:Date.now()+i;return {id,a:'you',t,g:[...S.ptags],l:0,r:0,w:'now',q:i===0?S.quote:null,f:S.role==='astrologer'&&S.fc,threadId,threadPart:threadId?i+1:null,threadTotal:threadId?parts.length:null,images:i===0?[...S.mediaDraft]:[],rahu:i===0?createRahuReply(parts.join(' '),'you',id):null}});S.posts.unshift(...created);S.quote=null;S.fc=false;S.draft='';S.threadMode=false;S.threadDrafts=[''];S.mediaDraft=[];S.composeOpen=false;toast(threadId?'Thread published':'Posted')}
 else if(a==='ask'){const t=S.qd.trim();if(!t)return;if(!cosmiSignedIn()){toast('Sign in to ask a question');return}fetch('/api/community/questions',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,category:S.qtag})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not post question');const question=result.question;S.qs.unshift({id:question.id,b:'you',t:question.text,g:question.category,a:[]});S.qd='';toast('Question posted');render()}).catch(error=>toast(error.message||'Could not post question'));return}
 else if(a==='ans'){const t=(S.ad[id]||'').trim(),question=S.qs.find(q=>String(q.id)===String(id));if(!t||!question)return;if(!cosmiSignedIn()){toast('Sign in to submit an answer');return}fetch('/api/community/answers',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({questionId:String(id),text:t})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not submit answer');const answer=result.answer;question.a.push({id:answer.id,b:'you',t:answer.text,persisted:true,helpfulCount:0,helpfulByMe:false,authorId:answer.authorId});S.ad[id]='';toast('Answer posted');render()}).catch(error=>toast(error.message||'Could not submit answer'));return}
-else if(a==='helpful'){const question=S.qs.find(q=>String(q.id)===String(b.dataset.question)),answer=question?.a.find(x=>x.id===id);if(!answer||answer.helpfulByMe)return;fetch('/api/community/answers/'+encodeURIComponent(id)+'/helpful',{method:'POST',credentials:'include'}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not mark answer helpful');answer.helpfulCount=result.helpfulCount;answer.helpfulByMe=true;toast('Marked helpful');if(answer.authorId)loadPublicProfileData(answer.authorId,answer.b);render()}).catch(error=>toast(error.message||'Could not mark helpful'));return}
+
 render()});
 
 document.addEventListener('submit',async e=>{
