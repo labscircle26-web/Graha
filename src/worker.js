@@ -506,6 +506,22 @@ async function handleApi(request, env) {
     return json({ helpfulCount: Number(counts[0]?.helpful_count || 0), helpfulByMe: true });
   }
 
+  if (request.method === 'GET' && path === '/api/reputation/weekly') {
+    await ensureSocialSchema(sql);
+    const leaders = await query(sql, [`
+      SELECT a.author_id::text AS user_id, u.display_name AS name,
+             COUNT(*)::int AS helpful_votes, (COUNT(*) * 5)::int AS points
+      FROM graha_answer_helpful_votes v
+      JOIN graha_answers a ON a.id = v.answer_id
+      JOIN app_users u ON u.id = a.author_id
+      WHERE v.created_at >= now() - interval '7 days'
+      GROUP BY a.author_id, u.display_name
+      ORDER BY COUNT(*) DESC, MAX(v.created_at) DESC
+      LIMIT 5
+    `]);
+    return json({ weeklyLeaders: leaders });
+  }
+
   const reputationMatch = path.match(/^\/api\/reputation\/([^/]+)$/);
   if (reputationMatch && request.method === 'GET') {
     await ensureSocialSchema(sql);
