@@ -254,6 +254,12 @@ async function ensureSocialSchema(sql) {
     FROM app_users WHERE false
   `]);
   await query(sql, [`
+    CREATE TABLE IF NOT EXISTS graha_questions AS
+    SELECT gen_random_uuid()::text AS id, ''::text AS body, 'General Astrology'::text AS category,
+           id AS author_id, now() AS created_at
+    FROM app_users WHERE false
+  `]);
+  await query(sql, [`
     CREATE TABLE IF NOT EXISTS graha_answers AS
     SELECT gen_random_uuid() AS id, ''::text AS question_id, ''::text AS body,
            id AS author_id, now() AS created_at
@@ -265,6 +271,8 @@ async function ensureSocialSchema(sql) {
     FROM graha_answers a CROSS JOIN app_users u WHERE false
   `]);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_profiles_user_id_idx ON graha_profiles(user_id)']);
+  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_questions_id_idx ON graha_questions(id)']);
+  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_questions_created_at_idx ON graha_questions(created_at)']);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answers_id_idx ON graha_answers(id)']);
   await query(sql, ['CREATE INDEX IF NOT EXISTS graha_answers_question_id_idx ON graha_answers(question_id)']);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answer_helpful_votes_key_idx ON graha_answer_helpful_votes(answer_id, voter_id)']);
@@ -288,7 +296,7 @@ function reputationBadges(points) {
 async function reputationData(sql, userId) {
   const rows = await query(sql, [
     'SELECT COUNT(v.answer_id)::int AS helpful_votes, ' +
-    'COUNT(DISTINCT a.id)::int AS helpful_answers ' +
+    'COUNT(DISTINCT CASE WHEN v.answer_id IS NOT NULL THEN a.id END)::int AS helpful_answers ' +
     'FROM graha_answers a LEFT JOIN graha_answer_helpful_votes v ON v.answer_id = a.id ' +
     'WHERE a.author_id = ', ''
   ], userId);
@@ -393,6 +401,41 @@ async function handleApi(request, env) {
       'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = now()'
     ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology);
     return json({ ok: true });
+  }
+
+
+  if (request.method === 'GET' && path === '/api/community/questions') {
+    await ensureSocialSchema(sql);
+    const rows = await query(sql, [`
+      SELECT q.id, q.body, q.category, q.author_id::text AS author_id,
+             u.display_name AS author_name
+      FROM graha_questions q JOIN app_users u ON u.id = q.author_id
+      ORDER BY q.created_at DESC LIMIT 100
+    `]);
+    return json({ questions: rows.map(row => ({
+      id: row.id, text: row.body, category: row.category,
+      authorId: row.author_id, authorName: row.author_name
+    })) });
+  }
+
+  if (request.method === 'POST' && path === '/api/community/questions') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to ask a question.' }, 401);
+    await ensureSocialSchema(sql);
+    const body = await readJson(request);
+    const questionText = String(body.text || '').trim();
+    const category = String(body.category || 'General Astrology').trim().slice(0, 60) || 'General Astrology';
+    if (!questionText || questionText.length > 1200) return json({ error: 'Question must be 1–1200 characters.' }, 400);
+    const questionId = crypto.randomUUID();
+    await query(sql, [
+      'INSERT INTO graha_questions (id, body, category, author_id, created_at) VALUES (',
+      ', ', ', ', ', now())'
+    ], questionId, questionText, category, user.id);
+    return json({ question: {
+      id: questionId, text: questionText, category,
+      authorId: user.id, authorName: user.name
+    } }, 201);
   }
 
   if (request.method === 'GET' && path === '/api/community/answers') {
