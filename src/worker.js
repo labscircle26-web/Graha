@@ -430,7 +430,7 @@ async function handleApi(request, env) {
     const questionId = crypto.randomUUID();
     await query(sql, [
       'INSERT INTO graha_questions (id, body, category, author_id, created_at) VALUES (',
-      ', ', ', ', ', now())'
+      ', ', ', ', ', ', ', now())'
     ], questionId, questionText, category, user.id);
     return json({ question: {
       id: questionId, text: questionText, category,
