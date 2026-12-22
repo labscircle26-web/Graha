@@ -13,6 +13,16 @@ Same-origin API for Vaani authentication and developer bot controls.
 - `GET /api/bots` — returns enabled, AI-labelled bots.
 - `GET /api/developer/bots` — lists all bots for the developer.
 - `PATCH /api/developer/bots/:id` — changes a bot's enabled state.
+- `GET /api/profile/astrology/:userId` — returns the three-placement profile summary when public, or to its owner.
+- `PUT /api/profile/astrology` — saves Sun sign, Moon sign, Lagna/Ascendant, chart system, and public visibility for the signed-in member.
+- `GET /api/community/questions` and `POST /api/community/questions` — read and create community questions.
+- `GET /api/community/answers` and `POST /api/community/answers` — read answers and let signed-in astrologer accounts answer questions.
+- `POST /api/community/answers/:id/helpful` — lets a signed-in member mark another member's answer helpful once.
+- `GET /api/reputation/:userId` — returns contribution points, badges, helpful-answer totals, and the seven-day leaderboard.
+
+The first request to one of the new social endpoints creates the `graha_profiles`, `graha_questions`, `graha_answers`, and `graha_answer_helpful_votes` tables and indexes in the existing Neon database. Profile chart visibility is off by default; only the Sun, Moon, and Ascendant labels can be shown publicly. Birth date, exact birth time, and birthplace are not exposed by this feature.
+
+Reputation is intentionally simple: each helpful vote received is worth 5 points. The weekly leaderboard counts helpful votes received during the previous seven days. A member cannot vote for their own answer, and the database enforces one vote per member per answer.
 
 Passwords are PBKDF2-HMAC-SHA256 hashes. Sessions use random bearer tokens stored only as SHA-256 hashes in Postgres and sent to the browser as HttpOnly, Secure, SameSite=Strict cookies. Developer writes require a verified database role and same-origin requests.
 
