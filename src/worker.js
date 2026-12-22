@@ -265,59 +265,30 @@ async function ensureSocialSchema(sql) {
            id AS author_id, now() AS created_at
     FROM app_users WHERE false
   `]);
-  await query(sql, [`
-    CREATE TABLE IF NOT EXISTS graha_answer_helpful_votes AS
-    SELECT a.id AS answer_id, u.id AS voter_id, now() AS created_at
-    FROM graha_answers a CROSS JOIN app_users u WHERE false
-  `]);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_profiles_user_id_idx ON graha_profiles(user_id)']);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_questions_id_idx ON graha_questions(id)']);
   await query(sql, ['CREATE INDEX IF NOT EXISTS graha_questions_created_at_idx ON graha_questions(created_at)']);
   await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answers_id_idx ON graha_answers(id)']);
   await query(sql, ['CREATE INDEX IF NOT EXISTS graha_answers_question_id_idx ON graha_answers(question_id)']);
-  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answer_helpful_votes_key_idx ON graha_answer_helpful_votes(answer_id, voter_id)']);
+  await query(sql, [`
+    CREATE TABLE IF NOT EXISTS graha_trend_events (
+      id uuid PRIMARY KEY,
+      topic text NOT NULL,
+      event_type text NOT NULL,
+      subject_id text NOT NULL,
+      actor_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `]);
+  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_trend_events_unique_idx ON graha_trend_events(actor_id, subject_id, topic, event_type)']);
+  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_trend_events_recent_idx ON graha_trend_events(created_at DESC)']);
+  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_trend_events_topic_idx ON graha_trend_events(topic, created_at DESC)']);
   socialSchemaReady = true;
 }
 
 async function signedInUser(request, sql) {
   const user = await sessionUser(request, sql);
   return user || null;
-}
-
-function reputationBadges(points) {
-  const badges = [];
-  if (points >= 250) badges.push('Community mentor');
-  else if (points >= 100) badges.push('Trusted guide');
-  else if (points >= 25) badges.push('Helpful contributor');
-  else if (points >= 5) badges.push('Helpful voice');
-  return badges;
-}
-
-async function reputationData(sql, userId) {
-  const rows = await query(sql, [
-    'SELECT COUNT(v.answer_id)::int AS helpful_votes, ' +
-    'COUNT(DISTINCT CASE WHEN v.answer_id IS NOT NULL THEN a.id END)::int AS helpful_answers ' +
-    'FROM graha_answers a LEFT JOIN graha_answer_helpful_votes v ON v.answer_id = a.id ' +
-    'WHERE a.author_id = ', ''
-  ], userId);
-  const helpfulVotes = Number(rows[0]?.helpful_votes || 0);
-  const helpfulAnswers = Number(rows[0]?.helpful_answers || 0);
-  const points = helpfulVotes * 5;
-  const leaders = await query(sql, [`
-    SELECT a.author_id::text AS user_id, u.display_name AS name,
-           COUNT(*)::int AS helpful_votes, (COUNT(*) * 5)::int AS points
-    FROM graha_answer_helpful_votes v
-    JOIN graha_answers a ON a.id = v.answer_id
-    JOIN app_users u ON u.id = a.author_id
-    WHERE v.created_at >= now() - interval '7 days'
-    GROUP BY a.author_id, u.display_name
-    ORDER BY COUNT(*) DESC, MAX(v.created_at) DESC
-    LIMIT 5
-  `]);
-  return {
-    stats: { points, helpfulVotes, helpfulAnswers, badges: reputationBadges(points) },
-    weeklyLeaders: leaders
-  };
 }
 
 async function handleApi(request, env) {
@@ -484,50 +455,55 @@ async function handleApi(request, env) {
     } }, 201);
   }
 
-  const helpfulMatch = path.match(/^\/api\/community\/answers\/([0-9a-f-]{36})\/helpful$/i);
-  if (helpfulMatch && request.method === 'POST') {
+
+  if (request.method === 'GET' && path === '/api/trends') {
+    await ensureSocialSchema(sql);
+    const rows = await query(sql, [`
+      SELECT topic,
+             COUNT(*)::int AS activity_count,
+             COUNT(*) FILTER (WHERE event_type IN ('post','question'))::int AS discussion_count,
+             COUNT(*) FILTER (WHERE event_type = 'post')::int AS post_count,
+             COUNT(*) FILTER (WHERE event_type = 'question')::int AS question_count,
+             COUNT(*) FILTER (WHERE event_type IN ('like','repost'))::int AS engagement_count,
+             SUM(CASE event_type WHEN 'post' THEN 3 WHEN 'question' THEN 2 WHEN 'repost' THEN 2 ELSE 1 END)::int AS trend_score,
+             MAX(created_at) AS last_activity
+      FROM graha_trend_events
+      WHERE created_at >= now() - interval '7 days'
+      GROUP BY topic
+      ORDER BY trend_score DESC, last_activity DESC
+      LIMIT 12
+    `]);
+    return json({ trends: rows.map(row => ({
+      topic: row.topic,
+      activityCount: Number(row.activity_count || 0),
+      discussionCount: Number(row.discussion_count || 0),
+      postCount: Number(row.post_count || 0),
+      questionCount: Number(row.question_count || 0),
+      engagementCount: Number(row.engagement_count || 0),
+      trendScore: Number(row.trend_score || 0)
+    })), window: '7d' });
+  }
+
+  if (request.method === 'POST' && path === '/api/trends/activity') {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
-    if (!user) return json({ error: 'Please sign in to mark an answer helpful.' }, 401);
+    if (!user) return json({ error: 'Please sign in to update community trends.' }, 401);
     await ensureSocialSchema(sql);
-    const answerId = helpfulMatch[1];
-    const answers = await query(sql, [
-      'SELECT author_id::text AS author_id FROM graha_answers WHERE id = ', ' LIMIT 1'
-    ], answerId);
-    if (!answers[0]) return json({ error: 'Answer not found.' }, 404);
-    if (answers[0].author_id === String(user.id)) return json({ error: 'You cannot mark your own answer helpful.' }, 400);
-    await query(sql, [
-      'INSERT INTO graha_answer_helpful_votes (answer_id, voter_id, created_at) VALUES (',
-      ', ', ', now()) ON CONFLICT (answer_id, voter_id) DO NOTHING'
-    ], answerId, user.id);
-    const counts = await query(sql, [
-      'SELECT COUNT(*)::int AS helpful_count FROM graha_answer_helpful_votes WHERE answer_id = ', ''
-    ], answerId);
-    return json({ helpfulCount: Number(counts[0]?.helpful_count || 0), helpfulByMe: true });
-  }
-
-  if (request.method === 'GET' && path === '/api/reputation/weekly') {
-    await ensureSocialSchema(sql);
-    const leaders = await query(sql, [`
-      SELECT a.author_id::text AS user_id, u.display_name AS name,
-             COUNT(*)::int AS helpful_votes, (COUNT(*) * 5)::int AS points
-      FROM graha_answer_helpful_votes v
-      JOIN graha_answers a ON a.id = v.answer_id
-      JOIN app_users u ON u.id = a.author_id
-      WHERE v.created_at >= now() - interval '7 days'
-      GROUP BY a.author_id, u.display_name
-      ORDER BY COUNT(*) DESC, MAX(v.created_at) DESC
-      LIMIT 5
-    `]);
-    return json({ weeklyLeaders: leaders });
-  }
-
-  const reputationMatch = path.match(/^\/api\/reputation\/([^/]+)$/);
-  if (reputationMatch && request.method === 'GET') {
-    await ensureSocialSchema(sql);
-    const targetId = decodeURIComponent(reputationMatch[1]);
-    const result = await reputationData(sql, targetId);
-    return json(result);
+    const body = await readJson(request);
+    const topics = Array.isArray(body.topics) ? body.topics.slice(0, 8) : [];
+    const eventType = String(body.eventType || '');
+    const subjectId = String(body.subjectId || '').trim();
+    if (!['post','question','like','repost'].includes(eventType)) return json({ error: 'Invalid trend activity type.' }, 400);
+    if (!subjectId || subjectId.length > 80) return json({ error: 'Invalid activity reference.' }, 400);
+    const normalized = [...new Set(topics.map(value => String(value || '').trim().replace(/^#/, '').slice(0, 40)).filter(value => /^[\\p{L}\\p{N} _.'-]{1,40}$/u.test(value)))];
+    if (!normalized.length) return json({ ok: true, recorded: 0 });
+    for (const topic of normalized) {
+      await query(sql, [
+        'INSERT INTO graha_trend_events (id, topic, event_type, subject_id, actor_id, created_at) VALUES (',
+        ', ', ', ', ', ', ', now()) ON CONFLICT (actor_id, subject_id, topic, event_type) DO NOTHING'
+      ], crypto.randomUUID(), topic, eventType, subjectId, user.id);
+    }
+    return json({ ok: true, recorded: normalized.length });
   }
 
   if (request.method === 'GET' && path === '/api/bots') {
