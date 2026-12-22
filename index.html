@@ -754,7 +754,7 @@ function profileEditor(u,isAstro){
  ${isAstro?`<div class="editor-section">Consultation availability</div><label>Availability<select id="pf-status"><option value="open"${u.st!=='busy'?' selected':''}>Available for questions</option><option value="busy"${u.st==='busy'?' selected':''}>Not available right now</option></select></label>`:''}
  </div><div class="profile-editor-actions"><button class="btn ghost" data-act="cancelProfileEdit">Cancel</button><button class="btn" data-act="saveProfile">Save profile</button></div></section>`;
 }
-function saveProfile(){
+async function saveProfile(){
  const get=id=>($('#pf-'+id)?.value||'').trim();
  const name=get('name'),handle=get('handle').replace(/^@/,'');
  if(!name){toast('Add your display name');return false}
@@ -765,10 +765,18 @@ function saveProfile(){
  u.lk={...(u.lk||{}),web:get('web'),ig:get('ig').replace(/^@/,''),x:get('x').replace(/^@/,''),yt:get('yt').replace(/^@/,'')};
  if(isAstro){u.t=get('system');u.s=get('specialties');u.experience=get('experience');u.st=$('#pf-status')?.value||'open'}
  else{u.interests=get('interests')}
+ u.sunSign=get('sunSign');u.moonSign=get('moonSign');u.ascendant=get('ascendant');
+ u.chartSystem=['Vedic','Western','KP'].includes(get('chartSystem'))?get('chartSystem'):'Vedic';
+ u.showAstrology=!!$('#pf-showAstrology')?.checked;
  try{localStorage.setItem('graha-profile',JSON.stringify(u))}catch(e){toast('Profile could not be saved on this device');return false}
+ if(!cosmiAuthUser?.id){toast('Sign in to save your astrology profile');return false}
+ try{
+  const response=await fetch('/api/profile/astrology',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({sunSign:u.sunSign,moonSign:u.moonSign,ascendant:u.ascendant,chartSystem:u.chartSystem,showAstrology:u.showAstrology})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Could not save chart profile.');
+ }catch(error){toast(error.message||'Could not save chart profile');return false}
  return true;
 }
-
 function reputationLevel(points){
  if(points>=250)return 'Community mentor';
  if(points>=100)return 'Trusted guide';
