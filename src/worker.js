@@ -351,7 +351,7 @@ async function handleApi(request, env) {
   }
 
 
-  const astrologyProfileMatch = path.match(/^\\/api\\/profile\\/astrology\\/([^/]+)$/);
+  const astrologyProfileMatch = path.match(/^\/api\/profile\/astrology\/([^/]+)$/);
   if (astrologyProfileMatch && request.method === 'GET') {
     await ensureSocialSchema(sql);
     const targetId = decodeURIComponent(astrologyProfileMatch[1]);
@@ -442,7 +442,7 @@ async function handleApi(request, env) {
     } }, 201);
   }
 
-  const helpfulMatch = path.match(/^\\/api\\/community\\/answers\\/([0-9a-f-]{36})\\/helpful$/i);
+  const helpfulMatch = path.match(/^\/api\/community\/answers\/([0-9a-f-]{36})\/helpful$/i);
   if (helpfulMatch && request.method === 'POST') {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
@@ -464,7 +464,7 @@ async function handleApi(request, env) {
     return json({ helpfulCount: Number(counts[0]?.helpful_count || 0), helpfulByMe: true });
   }
 
-  const reputationMatch = path.match(/^\\/api\\/reputation\\/([^/]+)$/);
+  const reputationMatch = path.match(/^\/api\/reputation\/([^/]+)$/);
   if (reputationMatch && request.method === 'GET') {
     await ensureSocialSchema(sql);
     const targetId = decodeURIComponent(reputationMatch[1]);
