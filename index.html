@@ -848,6 +848,15 @@ async function loadPublicProfileData(userId,key){
  }catch(error){/* Profile enrichment is optional; the main community remains usable. */}
 }
 
+async function loadWeeklyLeaderboard(){
+ try{
+  const response=await fetch('/api/reputation/weekly',{credentials:'include',cache:'no-store'});
+  if(!response.ok)return;
+  const result=await response.json();
+  S.weeklyLeaders=Array.isArray(result.weeklyLeaders)?result.weeklyLeaders:[];
+  if(S.view==='ask')render();
+ }catch(error){/* Leaderboard is supplementary to the question feed. */}
+}
 async function loadCommunityQuestions(){
  try{
   const response=await fetch('/api/community/questions',{credentials:'include',cache:'no-store'});
@@ -862,7 +871,8 @@ async function loadCommunityQuestions(){
   });
   if(loaded.length)S.qs=loaded.concat(S.qs);
   await loadCommunityAnswers();
- }catch(error){await loadCommunityAnswers()}
+  await loadWeeklyLeaderboard();
+ }catch(error){await loadCommunityAnswers();await loadWeeklyLeaderboard()}
 }
 async function loadCommunityAnswers(){
  try{
