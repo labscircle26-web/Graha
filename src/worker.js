@@ -411,23 +411,14 @@ async function handleApi(request, env) {
 
   if (request.method === 'GET' && path === '/api/community/answers') {
     await ensureSocialSchema(sql);
-    const viewer = await signedInUser(request, sql);
-    const rows = viewer ? await query(sql, [
+    const rows = await query(sql, [
       'SELECT a.id::text AS id, a.question_id, a.body, a.author_id::text AS author_id, ' +
-      'u.display_name AS author_name, ' +
-      '(SELECT COUNT(*)::int FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id) AS helpful_count, ' +
-      'EXISTS(SELECT 1 FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id AND v.voter_id = ', ') AS helpful_by_me ' +
+      'u.display_name AS author_name ' +
       'FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
-    ], viewer.id) : await query(sql, [
-      'SELECT a.id::text AS id, a.question_id, a.body, a.author_id::text AS author_id, ' +
-      'u.display_name AS author_name, ' +
-      '(SELECT COUNT(*)::int FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id) AS helpful_count, ' +
-      'false AS helpful_by_me FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
     ]);
     return json({ answers: rows.map(row => ({
       id: row.id, questionId: row.question_id, text: row.body,
-      authorId: row.author_id, authorName: row.author_name,
-      helpfulCount: Number(row.helpful_count || 0), helpfulByMe: row.helpful_by_me === true
+      authorId: row.author_id, authorName: row.author_name
     })) });
   }
 
@@ -451,7 +442,7 @@ async function handleApi(request, env) {
     ], answerId, questionId, answerText, user.id);
     return json({ answer: {
       id: answerId, questionId, text: answerText, authorId: user.id,
-      authorName: user.name, helpfulCount: 0, helpfulByMe: false
+      authorName: user.name
     } }, 201);
   }
 
