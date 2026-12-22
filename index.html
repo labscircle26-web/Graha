@@ -834,6 +834,10 @@ async function loadPublicProfileData(userId,key){
   if(profileResponse&&profileResponse.ok&&u){
    const value=await profileResponse.json().catch(()=>({}));
    if(value.profile)Object.assign(u,value.profile);
+   else if(key==='you'){
+    u.sunSign='';u.moonSign='';u.ascendant='';
+    u.chartSystem='Vedic';u.showAstrology=false;
+   }
   }
   if(reputationResponse&&reputationResponse.ok){
    const value=await reputationResponse.json().catch(()=>({}));
