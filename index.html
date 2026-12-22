@@ -843,6 +843,23 @@ async function loadPublicProfileData(userId,key){
   if(S.view==='me'&&S.profileUser===key)render();
  }catch(error){/* Profile enrichment is optional; the main community remains usable. */}
 }
+
+async function loadCommunityQuestions(){
+ try{
+  const response=await fetch('/api/community/questions',{credentials:'include',cache:'no-store'});
+  if(!response.ok){await loadCommunityAnswers();return}
+  const result=await response.json(),loaded=[];
+  (result.questions||[]).forEach(question=>{
+   if(S.qs.some(existing=>String(existing.id)===String(question.id)))return;
+   const authorKey=String(question.authorId)===String(cosmiAuthUser&&cosmiAuthUser.id)?'you':'member_'+question.authorId;
+   if(!U[authorKey])U[authorKey]={n:question.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};
+   U[authorKey].accountId=question.authorId;
+   loaded.push({id:question.id,b:authorKey,t:question.text,g:question.category||'General Astrology',a:[]});
+  });
+  if(loaded.length)S.qs=loaded.concat(S.qs);
+  await loadCommunityAnswers();
+ }catch(error){await loadCommunityAnswers()}
+}
 async function loadCommunityAnswers(){
  try{
   const response=await fetch('/api/community/answers',{credentials:'include',cache:'no-store'});
@@ -946,8 +963,8 @@ window.cosmiSetAuthUser=function(user){
   S.pro=!!(user.isPro===true||user.pro===true||String(user.plan||'').toLowerCase()==='pro'||String(user.subscription?.tier||user.subscription?.plan||'').toLowerCase()==='pro'||user.entitlements?.includes?.('cosmi-pro'));
   S.astrologerEntitled=!!(user.role==='astrologer'||user.accountType==='astrologer'||user.isAstrologer===true||user.astrologerVerified===true);
   loadPublicProfileData(user.id,'you');
-  loadCommunityAnswers();
- }else{delete U.you.accountId;S.pro=false;S.astrologerEntitled=false;S.isDeveloper=false;S.role='seeker';S.reputationByUser={};S.weeklyLeaders=[];loadCommunityAnswers()}
+  loadCommunityQuestions();
+ }else{delete U.you.accountId;S.pro=false;S.astrologerEntitled=false;S.isDeveloper=false;S.role='seeker';S.reputationByUser={};S.weeklyLeaders=[];loadCommunityQuestions()}
  if(!cosmiAuthUser&&S.view==='me'&&S.profileUser==='you'){S.view='home';S.profileUser='you';S.ed=false}
  render();
 };
@@ -1017,7 +1034,7 @@ if(a==='auth'){authModalOpen=true;authMode=id==='developer'?'developer':'signin'
 else if(a==='rpm')S.menu=m===+id?null:+id;else if(a==='rp'){const n=+id;if(S.rp.has(n)){S.rp.delete(n);S.posts=S.posts.filter(x=>x.rp!==n);toast('Repost removed')}else{S.rp.add(n);S.posts.unshift({id:Date.now(),a:'you',rp:n,g:[],l:0,r:0,w:'now'});toast('Reposted')}}else if(a==='quote'){S.quote=+id;S.view='home';S.composeOpen=true;setTimeout(()=>{syncComposerToVisibleViewport();const d=$('#draft');d&&d.focus()},80)}else if(a==='unquote')S.quote=null;else if(a==='fab'){S.composeOpen=true;S.view='home';S.profileUser='you';setTimeout(()=>{syncComposerToVisibleViewport();$('#draft')?.focus({preventScroll:true})},80)}else if(a==='closeComposer'){S.composeOpen=false}else if(a==='pin'){S.pin=S.pin===+id?null:+id;toast(S.pin?'Pinned to your profile':'Unpinned')}else if(a==='edit')S.ed=!S.ed;else if(a==='save'){saveLinks();S.ed=false;toast('Profile saved')}else if(a==='fol')S.fol.has(id)?S.fol.delete(id):S.fol.add(id);
 else if(a==='like')S.liked.has(+id)?S.liked.delete(+id):S.liked.add(+id);
 else if(a==='chooseImages'){$('#postImages')?.click()}else if(a==='removeImage'){S.mediaDraft.splice(+id,1)}else if(a==='viewImage'){const p=S.posts.find(x=>x.id===+id),src=p?.images?.[+b.dataset.index];if(src){const modal=$('#imageViewer');modal.innerHTML='<button class="image-viewer-close" data-act="closeImage">×</button><img src="'+src+'" alt="Expanded post photo">';modal.hidden=false}}else if(a==='closeImage'){$('#imageViewer').hidden=true}else if(a==='post'){const parts=S.threadMode?S.threadDrafts.map(x=>x.trim()):[S.draft.trim()];if(!parts[0]&&!S.mediaDraft.length){toast('Write something or add a photo');return}if(parts.some(x=>x.length>280)){toast('Each thread post must be 280 characters or less');return}if(S.threadMode&&parts.some(x=>!x)){toast('Complete or remove empty thread posts');return}const threadId=parts.length>1?Date.now():null;const created=parts.map((t,i)=>{const id=threadId?threadId+i:Date.now()+i;return {id,a:'you',t,g:[...S.ptags],l:0,r:0,w:'now',q:i===0?S.quote:null,f:S.role==='astrologer'&&S.fc,threadId,threadPart:threadId?i+1:null,threadTotal:threadId?parts.length:null,images:i===0?[...S.mediaDraft]:[],rahu:i===0?createRahuReply(parts.join(' '),'you',id):null}});S.posts.unshift(...created);S.quote=null;S.fc=false;S.draft='';S.threadMode=false;S.threadDrafts=[''];S.mediaDraft=[];S.composeOpen=false;toast(threadId?'Thread published':'Posted')}
-else if(a==='ask'){const t=S.qd.trim();if(!t)return;S.qs.unshift({id:Date.now(),b:'you',t,g:S.qtag,a:[]});S.qd='';toast('Question posted')}
+else if(a==='ask'){const t=S.qd.trim();if(!t)return;if(!cosmiSignedIn()){toast('Sign in to ask a question');return}fetch('/api/community/questions',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,category:S.qtag})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not post question');const question=result.question;S.qs.unshift({id:question.id,b:'you',t:question.text,g:question.category,a:[]});S.qd='';toast('Question posted');render()}).catch(error=>toast(error.message||'Could not post question'));return}
 else if(a==='ans'){const t=(S.ad[id]||'').trim(),question=S.qs.find(q=>String(q.id)===String(id));if(!t||!question)return;if(!cosmiSignedIn()){toast('Sign in to submit an answer');return}fetch('/api/community/answers',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({questionId:String(id),text:t})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not submit answer');const answer=result.answer;question.a.push({id:answer.id,b:'you',t:answer.text,persisted:true,helpfulCount:0,helpfulByMe:false,authorId:answer.authorId});S.ad[id]='';toast('Answer posted');render()}).catch(error=>toast(error.message||'Could not submit answer'));return}
 else if(a==='helpful'){const question=S.qs.find(q=>String(q.id)===String(b.dataset.question)),answer=question?.a.find(x=>x.id===id);if(!answer||answer.helpfulByMe)return;fetch('/api/community/answers/'+encodeURIComponent(id)+'/helpful',{method:'POST',credentials:'include'}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not mark answer helpful');answer.helpfulCount=result.helpfulCount;answer.helpfulByMe=true;toast('Marked helpful');if(answer.authorId)loadPublicProfileData(answer.authorId,answer.b);render()}).catch(error=>toast(error.message||'Could not mark helpful'));return}
 render()});
@@ -1329,7 +1346,7 @@ $('#themeToggle')?.addEventListener('click',()=>setGrahaTheme(document.documentE
 setGrahaTheme(document.documentElement.dataset.theme||'light');
 async function restoreVaaniSession(){try{const response=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!response.ok)return;const result=await response.json();if(result.user?.id)window.cosmiSetAuthUser(result.user)}catch(e){}}
 restoreVaaniSession();
-loadCommunityAnswers();
+loadCommunityQuestions();
 render();
 
 </script>
