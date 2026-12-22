@@ -18,7 +18,8 @@ Same-origin API for Vaani authentication and developer bot controls.
 - `GET /api/community/questions` and `POST /api/community/questions` — read and create community questions.
 - `GET /api/community/answers` and `POST /api/community/answers` — read answers and let signed-in astrologer accounts answer questions.
 - `POST /api/community/answers/:id/helpful` — lets a signed-in member mark another member's answer helpful once.
-- `GET /api/reputation/:userId` — returns contribution points, badges, helpful-answer totals, and the seven-day leaderboard.
+- `GET /api/reputation/:userId` — returns contribution points, badges, and helpful-answer totals for a member.
+- `GET /api/reputation/weekly` — returns the seven-day community leaderboard.
 
 The first request to one of the new social endpoints creates the `graha_profiles`, `graha_questions`, `graha_answers`, and `graha_answer_helpful_votes` tables and indexes in the existing Neon database. Profile chart visibility is off by default; only the Sun, Moon, and Ascendant labels can be shown publicly. Birth date, exact birth time, and birthplace are not exposed by this feature.
 
