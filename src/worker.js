@@ -241,6 +241,77 @@ async function requireDeveloper(request, sql) {
   return { user };
 }
 
+
+let socialSchemaReady = false;
+
+async function ensureSocialSchema(sql) {
+  if (socialSchemaReady) return;
+  await query(sql, [`
+    CREATE TABLE IF NOT EXISTS graha_profiles AS
+    SELECT id AS user_id, NULL::text AS sun_sign, NULL::text AS moon_sign,
+           NULL::text AS ascendant, 'Vedic'::text AS chart_system,
+           false AS show_astrology, now() AS updated_at
+    FROM app_users WHERE false
+  `]);
+  await query(sql, [`
+    CREATE TABLE IF NOT EXISTS graha_answers AS
+    SELECT gen_random_uuid() AS id, ''::text AS question_id, ''::text AS body,
+           id AS author_id, now() AS created_at
+    FROM app_users WHERE false
+  `]);
+  await query(sql, [`
+    CREATE TABLE IF NOT EXISTS graha_answer_helpful_votes AS
+    SELECT a.id AS answer_id, u.id AS voter_id, now() AS created_at
+    FROM graha_answers a CROSS JOIN app_users u WHERE false
+  `]);
+  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_profiles_user_id_idx ON graha_profiles(user_id)']);
+  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answers_id_idx ON graha_answers(id)']);
+  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_answers_question_id_idx ON graha_answers(question_id)']);
+  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answer_helpful_votes_key_idx ON graha_answer_helpful_votes(answer_id, voter_id)']);
+  socialSchemaReady = true;
+}
+
+async function signedInUser(request, sql) {
+  const user = await sessionUser(request, sql);
+  return user || null;
+}
+
+function reputationBadges(points) {
+  const badges = [];
+  if (points >= 250) badges.push('Community mentor');
+  else if (points >= 100) badges.push('Trusted guide');
+  else if (points >= 25) badges.push('Helpful contributor');
+  else if (points >= 5) badges.push('Helpful voice');
+  return badges;
+}
+
+async function reputationData(sql, userId) {
+  const rows = await query(sql, [
+    'SELECT COUNT(v.answer_id)::int AS helpful_votes, ' +
+    'COUNT(DISTINCT a.id)::int AS helpful_answers ' +
+    'FROM graha_answers a LEFT JOIN graha_answer_helpful_votes v ON v.answer_id = a.id ' +
+    'WHERE a.author_id = ', ''
+  ], userId);
+  const helpfulVotes = Number(rows[0]?.helpful_votes || 0);
+  const helpfulAnswers = Number(rows[0]?.helpful_answers || 0);
+  const points = helpfulVotes * 5;
+  const leaders = await query(sql, [`
+    SELECT a.author_id::text AS user_id, u.display_name AS name,
+           COUNT(*)::int AS helpful_votes, (COUNT(*) * 5)::int AS points
+    FROM graha_answer_helpful_votes v
+    JOIN graha_answers a ON a.id = v.answer_id
+    JOIN app_users u ON u.id = a.author_id
+    WHERE v.created_at >= now() - interval '7 days'
+    GROUP BY a.author_id, u.display_name
+    ORDER BY COUNT(*) DESC, MAX(v.created_at) DESC
+    LIMIT 5
+  `]);
+  return {
+    stats: { points, helpfulVotes, helpfulAnswers, badges: reputationBadges(points) },
+    weeklyLeaders: leaders
+  };
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -277,6 +348,128 @@ async function handleApi(request, env) {
     const token = readCookie(request, COOKIE_NAME);
     if (token) await query(sql, ['DELETE FROM app_sessions WHERE token_hash = ', ''], await sha256Hex(token));
     return json({ ok: true }, 200, { 'Set-Cookie': clearedSessionCookie() });
+  }
+
+
+  const astrologyProfileMatch = path.match(/^\\/api\\/profile\\/astrology\\/([^/]+)$/);
+  if (astrologyProfileMatch && request.method === 'GET') {
+    await ensureSocialSchema(sql);
+    const targetId = decodeURIComponent(astrologyProfileMatch[1]);
+    const viewer = await signedInUser(request, sql);
+    const rows = await query(sql, [
+      'SELECT sun_sign, moon_sign, ascendant, chart_system, show_astrology ' +
+      'FROM graha_profiles WHERE user_id = ', ' LIMIT 1'
+    ], targetId);
+    const row = rows[0];
+    if (!row || (row.show_astrology !== true && viewer?.id !== targetId)) return json({ profile: null });
+    return json({ profile: {
+      sunSign: row.sun_sign || '',
+      moonSign: row.moon_sign || '',
+      ascendant: row.ascendant || '',
+      chartSystem: row.chart_system || 'Vedic',
+      showAstrology: row.show_astrology === true
+    } });
+  }
+
+  if (request.method === 'PUT' && path === '/api/profile/astrology') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to save your chart profile.' }, 401);
+    await ensureSocialSchema(sql);
+    const body = await readJson(request);
+    const signs = new Set(['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces']);
+    const sunSign = String(body.sunSign || '');
+    const moonSign = String(body.moonSign || '');
+    const ascendant = String(body.ascendant || '');
+    const chartSystem = ['Vedic','Western','KP'].includes(body.chartSystem) ? body.chartSystem : 'Vedic';
+    if (![sunSign, moonSign, ascendant].every(value => !value || signs.has(value))) {
+      return json({ error: 'Choose valid zodiac signs.' }, 400);
+    }
+    if (typeof body.showAstrology !== 'boolean') return json({ error: 'Chart visibility must be selected.' }, 400);
+    await query(sql, [
+      'INSERT INTO graha_profiles (user_id, sun_sign, moon_sign, ascendant, chart_system, show_astrology, updated_at) VALUES (',
+      ', ', ', ', ', ', ', ', ', ', now()) ' +
+      'ON CONFLICT (user_id) DO UPDATE SET sun_sign = EXCLUDED.sun_sign, ' +
+      'moon_sign = EXCLUDED.moon_sign, ascendant = EXCLUDED.ascendant, ' +
+      'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = now()'
+    ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology);
+    return json({ ok: true });
+  }
+
+  if (request.method === 'GET' && path === '/api/community/answers') {
+    await ensureSocialSchema(sql);
+    const viewer = await signedInUser(request, sql);
+    const rows = viewer ? await query(sql, [
+      'SELECT a.id::text AS id, a.question_id, a.body, a.author_id::text AS author_id, ' +
+      'u.display_name AS author_name, ' +
+      '(SELECT COUNT(*)::int FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id) AS helpful_count, ' +
+      'EXISTS(SELECT 1 FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id AND v.voter_id = ', ') AS helpful_by_me ' +
+      'FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
+    ], viewer.id) : await query(sql, [
+      'SELECT a.id::text AS id, a.question_id, a.body, a.author_id::text AS author_id, ' +
+      'u.display_name AS author_name, ' +
+      '(SELECT COUNT(*)::int FROM graha_answer_helpful_votes v WHERE v.answer_id = a.id) AS helpful_count, ' +
+      'false AS helpful_by_me FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
+    ]);
+    return json({ answers: rows.map(row => ({
+      id: row.id, questionId: row.question_id, text: row.body,
+      authorId: row.author_id, authorName: row.author_name,
+      helpfulCount: Number(row.helpful_count || 0), helpfulByMe: row.helpful_by_me === true
+    })) });
+  }
+
+  if (request.method === 'POST' && path === '/api/community/answers') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to answer.' }, 401);
+    if (user.accountType !== 'astrologer' && user.role !== 'astrologer') {
+      return json({ error: 'Only astrologer accounts can answer questions.' }, 403);
+    }
+    await ensureSocialSchema(sql);
+    const body = await readJson(request);
+    const questionId = String(body.questionId || '').trim();
+    const answerText = String(body.text || '').trim();
+    if (!questionId || questionId.length > 80) return json({ error: 'Question reference is invalid.' }, 400);
+    if (!answerText || answerText.length > 2000) return json({ error: 'Answer must be 1–2000 characters.' }, 400);
+    const answerId = crypto.randomUUID();
+    await query(sql, [
+      'INSERT INTO graha_answers (id, question_id, body, author_id, created_at) VALUES (',
+      ', ', ', ', ', ', now())'
+    ], answerId, questionId, answerText, user.id);
+    return json({ answer: {
+      id: answerId, questionId, text: answerText, authorId: user.id,
+      authorName: user.name, helpfulCount: 0, helpfulByMe: false
+    } }, 201);
+  }
+
+  const helpfulMatch = path.match(/^\\/api\\/community\\/answers\\/([0-9a-f-]{36})\\/helpful$/i);
+  if (helpfulMatch && request.method === 'POST') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to mark an answer helpful.' }, 401);
+    await ensureSocialSchema(sql);
+    const answerId = helpfulMatch[1];
+    const answers = await query(sql, [
+      'SELECT author_id::text AS author_id FROM graha_answers WHERE id = ', ' LIMIT 1'
+    ], answerId);
+    if (!answers[0]) return json({ error: 'Answer not found.' }, 404);
+    if (answers[0].author_id === String(user.id)) return json({ error: 'You cannot mark your own answer helpful.' }, 400);
+    await query(sql, [
+      'INSERT INTO graha_answer_helpful_votes (answer_id, voter_id, created_at) VALUES (',
+      ', ', ', now()) ON CONFLICT (answer_id, voter_id) DO NOTHING'
+    ], answerId, user.id);
+    const counts = await query(sql, [
+      'SELECT COUNT(*)::int AS helpful_count FROM graha_answer_helpful_votes WHERE answer_id = ', ''
+    ], answerId);
+    return json({ helpfulCount: Number(counts[0]?.helpful_count || 0), helpfulByMe: true });
+  }
+
+  const reputationMatch = path.match(/^\\/api\\/reputation\\/([^/]+)$/);
+  if (reputationMatch && request.method === 'GET') {
+    await ensureSocialSchema(sql);
+    const targetId = decodeURIComponent(reputationMatch[1]);
+    const result = await reputationData(sql, targetId);
+    return json(result);
   }
 
   if (request.method === 'GET' && path === '/api/bots') {
