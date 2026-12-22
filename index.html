@@ -731,12 +731,25 @@ function developer(){
  </section>`;
 }
 function liveSky(){return '<div id="liveSkyHost"></div>'}
-function ask(){const a=S.role==='astrologer';
-return `<div class="box">${av('you')}<div style="flex:1"><textarea id="qd" placeholder="Ask a question. Add your birth details if you want a personal answer." aria-label="Your question">${esc(S.qd)}</textarea>
-<div class="row"><select id="qtag" aria-label="Category">${opts(TAGS,S.qtag)}</select><button class="btn" data-act="ask">Ask question</button></div></div></div>
-${S.qs.map(q=>`<section class="q">${nm(q.b)} <span class="hint">· ${q.g}</span><h3>${esc(q.t)}</h3>
-${q.a.map(x=>`<div class="ans">${nm(x.b)}<p>${esc(x.t)}</p></div>`).join('')||`<div class="hint">No answers yet.</div>`}
-${a?`<div class="ainp"><input data-q="${q.id}" value="${esc(S.ad[q.id]||'')}" placeholder="Write your answer" aria-label="Your answer"><button class="btn" data-act="ans" data-id="${q.id}">Answer</button></div>`:`<div class="hint" style="margin-top:8px">Only verified astrologers can answer. Switch to Astrologer above to try it.</div>`}</section>`).join('')}`}
+function ask(){
+ const isAstrologer=S.role==='astrologer';
+ let html='<div class="box">'+av('you')+'<div style="flex:1"><textarea id="qd" placeholder="Ask a question. Add your birth details if you want a personal answer." aria-label="Your question">'+esc(S.qd)+'</textarea><div class="row"><select id="qtag" aria-label="Category">'+opts(TAGS,S.qtag)+'</select><button class="btn" data-act="ask">Ask question</button></div></div></div>';
+ html+=S.qs.map(q=>{
+  const answers=q.a.map(x=>{
+   let feedback='';
+   if(x.id){
+    feedback='<div class="answer-feedback"><span>'+Number(x.helpfulCount||0)+' helpful</span>';
+    if(x.b!=='you'&&cosmiSignedIn())feedback+='<button data-act="helpful" data-id="'+esc(x.id)+'" data-question="'+esc(q.id)+'" '+(x.helpfulByMe?'disabled':'')+'>'+(x.helpfulByMe?'Marked helpful':'Mark helpful')+'</button>';
+    feedback+='</div>';
+   }
+   return '<div class="ans">'+nm(x.b)+'<p>'+esc(x.t)+'</p>'+feedback+'</div>';
+  }).join('');
+  return '<section class="q">'+nm(q.b)+' <span class="hint">· '+esc(q.g)+'</span><h3>'+esc(q.t)+'</h3>'+(answers||'<div class="hint">No answers yet.</div>')+
+   (isAstrologer?'<div class="ainp"><input data-q="'+esc(q.id)+'" value="'+esc(S.ad[q.id]||'')+'" placeholder="Write your answer" aria-label="Your answer"><button class="btn" data-act="ans" data-id="'+esc(q.id)+'">Answer</button></div>':'<div class="hint" style="margin-top:8px">Only astrologer accounts can answer. Sign in with an astrologer account to contribute.</div>')+'</section>';
+ }).join('');
+ html+=weeklyLeaderboard();
+ return html;
+}
 function pros(){return ['meera','daniel','arjun','lena'].map(id=>{const u=U[id];return `<div class="pro">${av(id)}<div class="bd">${nm(id)}<div class="hint">${u.t} · ${u.s}</div>${u.bio?`<div class="bio">${esc(u.bio)}</div>`:''}${stT(u)}${lks(u.lk)}<div style="margin-top:10px"><button class="btn ghost" data-act="viewProfile" data-id="${id}">View profile</button></div></div><button class="btn ${S.fol.has(id)?'on':'ghost'}" data-act="fol" data-id="${id}">${S.fol.has(id)?'Following':'Follow'}</button></div>`}).join('')}
 function profileEditor(u,isAstro){
  const lk=u.lk||{};
