@@ -273,6 +273,31 @@ select option{background:var(--surface);color:var(--ink)}
 .profile-info-card{padding:15px 16px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--surface) 75%,transparent);min-width:0}
 .profile-info-card h3{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .profile-info-card p{margin:0;font-size:16px;overflow-wrap:anywhere}
+.profile-chart-card,.profile-reputation-card,.weekly-leaderboard{margin:16px 26px;padding:17px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:17px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface))}
+.profile-chart-heading,.profile-reputation-heading,.weekly-leaderboard h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font:600 15px var(--ui)}
+.profile-chart-system{font:500 11px var(--ui);color:var(--muted);letter-spacing:.04em}
+.profile-chart-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.profile-chart-cell{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 40%,transparent);min-width:0}
+.profile-chart-cell span,.profile-reputation-stat span{display:block;color:var(--muted);font:500 11px var(--ui);text-transform:uppercase;letter-spacing:.06em}
+.profile-chart-cell strong{display:block;margin-top:3px;font:600 16px var(--ui);overflow-wrap:anywhere}
+.profile-reputation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.profile-reputation-stat{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.profile-reputation-stat strong{display:block;font:700 22px var(--ui);color:var(--accent)}
+.profile-reputation-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.reputation-badge{display:inline-flex;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:999px;color:var(--accent);font:600 11px var(--ui)}
+.reputation-muted{color:var(--muted);font:13px var(--ui);margin:10px 0 0}
+.profile-chart-toggle{grid-column:1/-1!important;display:flex!important;align-items:center;gap:9px!important;padding:11px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink)!important}
+.profile-chart-toggle input{accent-color:var(--accent);width:17px;height:17px}
+.answer-feedback{display:flex;align-items:center;gap:10px;margin-top:7px;font:500 12px var(--ui);color:var(--muted)}
+.answer-feedback button{border:1px solid var(--line);border-radius:999px;background:transparent;padding:4px 10px;color:var(--muted);font:600 12px var(--ui)}
+.answer-feedback button:disabled{opacity:.7;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+.weekly-leaderboard{margin:18px 18px}
+.weekly-leaderboard h3{margin-bottom:5px}
+.weekly-leaderboard-subtitle{margin:0 0 12px;color:var(--muted);font:12px var(--ui)}
+.weekly-leader{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font:500 13px var(--ui)}
+.weekly-leader-rank{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font:700 11px var(--ui)}
+.weekly-leader-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weekly-leader-points{color:var(--accent);font:700 12px var(--ui)}
 .profile-editor{margin:18px 26px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:18px;background:var(--surface)}
 .profile-editor h3{margin:0 0 14px;font:600 19px var(--ui)}
 .profile-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -286,7 +311,7 @@ select option{background:var(--surface);color:var(--ink)}
 .profile-empty{padding:45px 22px;text-align:center;color:var(--muted);font-style:italic}
 .profile-open{border:0;background:none;padding:0;color:inherit;text-align:left;cursor:pointer;display:inline;font:inherit}
 .profile-open:hover{color:var(--accent)}
-@media(max-width:700px){.profile-cover{height:150px}.profile-main{padding:0 16px 18px}.profile-identity{margin-top:-42px;align-items:flex-end}.profile-avatar-wrap{width:90px;height:90px}.profile-avatar-wrap .av{font-size:31px}.profile-title{font-size:25px}.profile-actions{padding-bottom:2px}.profile-stats{gap:18px}.profile-about{padding:16px;grid-template-columns:1fr}.profile-editor{margin:14px 16px;padding:14px}.profile-editor-grid{grid-template-columns:1fr}.profile-tabs{top:52px}.profile-feed-heading{padding:12px 16px}}
+@media(max-width:700px){.profile-cover{height:150px}.profile-main{padding:0 16px 18px}.profile-identity{margin-top:-42px;align-items:flex-end}.profile-avatar-wrap{width:90px;height:90px}.profile-avatar-wrap .av{font-size:31px}.profile-title{font-size:25px}.profile-actions{padding-bottom:2px}.profile-stats{gap:18px}.profile-about{padding:16px;grid-template-columns:1fr}.profile-editor{margin:14px 16px;padding:14px}.profile-editor-grid{grid-template-columns:1fr}.profile-tabs{top:52px}.profile-feed-heading{padding:12px 16px}.profile-chart-card,.profile-reputation-card{margin:14px 16px}.profile-chart-grid{grid-template-columns:1fr 1fr}.weekly-leaderboard{margin:16px}}
 
 @media(max-width:700px){
 .composer-box{display:none!important}
@@ -528,7 +553,8 @@ COSMI_AI_BOTS.forEach(bot=>{U[bot.id]=bot});
 try{const savedProfile=JSON.parse(localStorage.getItem('graha-profile')||'null');if(savedProfile&&typeof savedProfile==='object')Object.assign(U.you,savedProfile)}catch(e){}
 Object.values(U).forEach(u=>{if(!['north','south','western'].includes(u.chartPreference))u.chartPreference=u.t==='Western'?'western':'north'});
 const TAGS=['General Astrology','Vedic','Western','KP Astrology','Transits','Chart Analysis','Dasha','Muhurta','Synastry','Career & Finance','Relationships','Learning'];
-const S={view:'home',tab:'explore',role:'seeker',pro:false,astrologerEntitled:false,isDeveloper:false,profileUser:'you',profileTab:'posts',topPanel:null,composeOpen:false,tag:null,fol:new Set(['meera']),liked:new Set(),rp:new Set(),menu:null,quote:null,fc:false,pin:null,ed:false,draft:'',threadMode:false,threadDrafts:[''],ptags:[],mediaDraft:[],qd:'',qtag:'Career',ad:{},
+const ZODIAC_SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const S={view:'home',tab:'explore',role:'seeker',pro:false,astrologerEntitled:false,isDeveloper:false,profileUser:'you',profileTab:'posts',topPanel:null,composeOpen:false,tag:null,fol:new Set(['meera']),liked:new Set(),rp:new Set(),menu:null,quote:null,fc:false,pin:null,ed:false,draft:'',threadMode:false,threadDrafts:[''],ptags:[],mediaDraft:[],qd:'',qtag:'Career',ad:{},reputationByUser:{},weeklyLeaders:[],
 posts:[{id:1,a:'meera',t:`Saturn’s long stay in Pisces keeps testing how we build things. In Vedic terms, watch your 10th house and your Saturn dasha before you change jobs.`,g:['Saturn','Career','Vedic'],f:1,l:41,r:6,w:'2h'},
 {id:2,a:'daniel',t:`Synastry tip: don’t stop at Sun signs. Compare Moon to Moon and Venus to Mars first. That’s where day-to-day chemistry shows up.`,g:['Synastry','Moon','Western'],l:67,r:12,w:'5h'},
 {id:3,a:'arjun',t:`Looking for a good window to sign something important this week? Check the Moon’s nakshatra and avoid the hours of Rahu Kalam.`,g:['Muhurta','Moon','Vedic'],f:1,l:23,r:4,w:'9h'},
