@@ -435,6 +435,8 @@ async function handleApi(request, env) {
 
   const memberProfileMatch = path.match(/^\/api\/profile\/([^/]+)$/);
   if (memberProfileMatch && request.method === 'GET') {
+    const viewer = await sessionUser(request, sql);
+    if (!viewer) return json({ error: 'Sign in as a guest or with a full account to view profiles.' }, 401);
     const targetId = decodeURIComponent(memberProfileMatch[1]);
     const rows = await query(sql, [
       'SELECT u.id, u.email, u.display_name, u.account_type, p.handle, p.profile_json ' +
@@ -650,8 +652,9 @@ async function handleApi(request, env) {
   const astrologyProfileMatch = path.match(/^\/api\/profile\/astrology\/([^/]+)$/);
   if (astrologyProfileMatch && request.method === 'GET') {
     await ensureSocialSchema(sql);
+    const viewer = await sessionUser(request, sql);
+    if (!viewer) return json({ error: 'Sign in as a guest or with a full account to view profiles.' }, 401);
     const targetId = decodeURIComponent(astrologyProfileMatch[1]);
-    const viewer = await signedInUser(request, sql);
     const rows = await query(sql, [
       'SELECT sun_sign, moon_sign, ascendant, chart_system, show_astrology ' +
       'FROM graha_profiles WHERE user_id = ', ' LIMIT 1'
