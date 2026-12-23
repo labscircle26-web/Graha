@@ -11,5 +11,5 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "graha-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "a8eaa0ef-7801-4964-95d2-9e7e4b19ac59"
 migrations_dir = "migrations"
