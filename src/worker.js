@@ -146,7 +146,7 @@ function publicBot(row) {
     specialty: row.specialty,
     bio: row.bio,
     isAI: isTrue(row.is_ai),
-    enabled: row.enabled === true
+    enabled: isTrue(row.enabled)
   };
 }
 
@@ -165,7 +165,7 @@ async function sessionUser(request, sql) {
 async function createSession(request, sql, user) {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
-  const expiresAt = new Date(Date.CURRENT_TIMESTAMP + SESSION_TTL_SECONDS * 1000).toISOString();
+  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
   await query(sql, [
     'INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES (',
     ', ',
@@ -500,7 +500,7 @@ async function handleApi(request, env) {
     const rows = await query(sql, [
       'UPDATE ai_bots SET enabled = ', ', updated_at = CURRENT_TIMESTAMP WHERE id = ', ' ' +
       'RETURNING id, name, handle, astrology_system, specialty, bio, is_ai, enabled'
-    ], body.enabled, botMatch[1]);
+    ], body.enabled ? 1 : 0, botMatch[1]);
     if (!rows[0]) return json({ error: 'Bot not found.' }, 404);
     return json({ bot: publicBot(rows[0]) });
   }
