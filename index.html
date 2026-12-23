@@ -745,10 +745,11 @@ async function submitPostComment(id){
  catch(error){toast(error.message||'Could not add comment.');}
 }
 function commentsPanel(p){
- const key=String(p.id);if(S.commentOpen!==key)return '';
- const list=S.comments[key]||[];
- const rows=list.map(item=>{const authorKey=communityAccountKey(item.authorId);if(!U[authorKey])U[authorKey]={n:item.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};U[authorKey].accountId=item.authorId;return '<div class="post-comment">'+nm(authorKey)+'<p>'+esc(item.text)+'</p></div>'}).join('');
- return '<section class="post-comments">'+(rows||'<div class="comment-empty">No comments yet. Start the discussion.</div>')+'<div class="comment-compose"><input id="comment-input-'+esc(key)+'" type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="button" class="btn" data-act="sendComment" data-id="'+esc(key)+'">Reply</button></div></section>';
+  const key=String(p.id);if(S.commentOpen!==key)return '';
+  const list=S.comments[key]||[];
+  const rows=list.map(item=>{const authorKey=communityAccountKey(item.authorId);if(!U[authorKey])U[authorKey]={n:item.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};U[authorKey].accountId=item.authorId;if(item.authorHandle){U[authorKey].h=item.authorHandle;U[authorKey].isGuest=true}return '<div class="post-comment">'+nm(authorKey)+'<p>'+esc(item.text)+'</p></div>'}).join('');
+  const composer=cosmiCanWrite()?'<div class="comment-compose"><input id="comment-input-'+esc(key)+'" type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="button" class="btn" data-act="sendComment" data-id="'+esc(key)+'">Reply</button></div>':cosmiGuest()?'<p class="guest-inline-note">Guest accounts can read comments but cannot write them.</p>':'<button type="button" class="btn ghost" data-act="auth" data-id="signin">Sign in to comment</button>';
+  return '<section class="post-comments">'+(rows||'<div class="comment-empty">No comments yet.</div>')+composer+'</section>';
 }
 function post(p){if(p.rp){const o=S.posts.find(x=>x.id===p.rp);return o?`<div class="rpl">${IRP}You reposted</div>`+post(o):''}return `<article class="post${p.f?' fcp':''}">${av(p.a)}<div class="bd">${S.pin===p.id&&p.a==='you'?`<div class="fl">${IPIN}Pinned</div>`:''}${p.f?`<div class="fl">${ISTAR}Forecast</div>`:''}${nm(p.a,' · '+p.w)}${p.threadId?`<div class="thread-indicator">Thread · ${p.threadPart} of ${p.threadTotal}</div>`:''}<div class="txt">${esc(p.t)}</div>${qt(p.q)}${p.images?.length?`<div class="post-gallery"><div class="gallery-track">${p.images.map((src,i)=>`<button class="gallery-image" type="button" data-act="viewImage" data-id="${p.id}" data-index="${i}"><img src="${src}" alt="Post image ${i+1}"></button>`).join('')}</div><div class="gallery-meta"><span>Photos</span><span class="gallery-count">1/${p.images.length}</span></div></div>`:''}<div class="tg">${p.g.map(g=>`<b>${g}</b>`).join('')}</div>
 <div class="acts"><button class="post-comment-toggle" data-act="comments" data-id="${p.id}" aria-expanded="${S.commentOpen===String(p.id)}">${p.r||0} comments</button><span class="rpw"><button data-act="rpm" data-id="${p.id}" class="${S.rp.has(p.id)?'on2':''}" aria-haspopup="menu" aria-expanded="${S.menu===p.id}" aria-label="Repost or quote">${IRP}<span>${p.s||0}</span></button>${S.menu===p.id?`<div class="menu" role="menu"><button role="menuitem" data-act="rp" data-id="${p.id}">${IRP}${S.rp.has(p.id)?'Undo repost':'Repost'}</button><button role="menuitem" data-act="quote" data-id="${p.id}">${IQ}Quote</button></div>`:''}</span><button data-act="like" data-id="${p.id}" class="${S.liked.has(p.id)?'on':''}" aria-pressed="${S.liked.has(p.id)}">${IH}<span>${p.l||0}</span></button>${p.a==='you'&&S.role==='astrologer'&&!p.rp?`<button data-act="pin" data-id="${p.id}" class="${S.pin===p.id?'on2':''}" aria-pressed="${S.pin===p.id}" aria-label="Pin to profile">${IPIN}</button>`:''}</div>${commentsPanel(p)}${rahuReply(p)}</div></article>`}
@@ -814,6 +815,8 @@ async function publishPostDraft(){
 async function togglePostEngagement(kind,id){
  const postItem=S.posts.find(item=>String(item.id)===String(id));
  if(!postItem)return;
+  if(!cosmiSignedIn()&&kind==='like'){authModalOpen=true;authMode='guest';authFeedback='Continue as a guest to like posts.';render();return}
+  if(kind!=='like'&&!cosmiCanWrite()){toast('A full account is required for reposting.');return}
  try{
   const response=await fetch('/api/posts/'+encodeURIComponent(id)+'/'+kind,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'});
   const result=await response.json().catch(()=>({}));
@@ -840,7 +843,7 @@ async function loadTrendingTopics(){
 }
 function trackTrendActivity(topics,eventType,subjectId){
  const clean=[...new Set((topics||[]).map(x=>String(x||'').trim()).filter(Boolean))].slice(0,8);
- if(!cosmiSignedIn()||!clean.length||!subjectId)return;
+ if(!cosmiCanWrite()||!clean.length||!subjectId)return;
  fetch('/api/trends/activity',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({topics:clean,eventType,subjectId:String(subjectId)})}).then(response=>{if(response.ok)loadTrendingTopics()}).catch(()=>{});
 }
 function home(){let L=S.posts.filter(p=>(S.tab!=='following'||S.fol.has(p.a)||p.a==='you')&&(!S.tag||p.g.includes(S.tag)||extractTrendTopics(p.t,p.g).includes(S.tag)));
