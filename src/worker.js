@@ -1,4 +1,5 @@
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const GUEST_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PBKDF2_ITERATIONS = 310000;
 const COOKIE_NAME = 'vaani_session';
 const encoder = new TextEncoder();
@@ -91,8 +92,8 @@ function readCookie(request, name) {
   return null;
 }
 
-function sessionCookie(token) {
-  return COOKIE_NAME + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + SESSION_TTL_SECONDS;
+function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
+  return COOKIE_NAME + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + maxAge;
 }
 
 function clearedSessionCookie() {
@@ -122,6 +123,11 @@ async function readJson(request, maxLength = 12000) {
 }
 
 function isTrue(value) { return value === true || value === 1; }
+function guestHandle(email) {
+  const value = String(email || '').trim().toLowerCase();
+  return /^[a-z0-9._-]+@guest\\d{4}$/.test(value) ? value : null;
+}
+function isGuestUser(user) { return !!(user && (user.isGuest === true || guestHandle(user.email))); }
 
 function publicUser(row) {
   return {
@@ -132,6 +138,7 @@ function publicUser(row) {
     accountType: row.account_type,
     role: row.role,
     isDeveloper: isTrue(row.is_developer),
+    isGuest: !!guestHandle(row.email),
     isPro: false,
     pro: false
   };
@@ -165,7 +172,9 @@ async function sessionUser(request, sql) {
 async function createSession(request, sql, user) {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
+  const sessionUser = publicUser(user);
+  const maxAge = sessionUser.isGuest ? GUEST_SESSION_TTL_SECONDS : SESSION_TTL_SECONDS;
+  const expiresAt = new Date(Date.now() + maxAge * 1000).toISOString();
   await query(sql, [
     'INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES (',
     ', ',
@@ -173,7 +182,7 @@ async function createSession(request, sql, user) {
     ')'
   ], tokenHash, user.id, expiresAt);
   await query(sql, ['UPDATE app_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ', ''], user.id);
-  return json({ ok: true, user: publicUser(user) }, 200, { 'Set-Cookie': sessionCookie(token) });
+  return json({ ok: true, user: sessionUser }, 200, { 'Set-Cookie': sessionCookie(token, maxAge) });
 }
 
 async function authenticate(request, env, sql, developerOnly = false) {
@@ -246,6 +255,35 @@ async function signUp(request, sql) {
     if (String(error?.code || '') === '23505' || /UNIQUE constraint failed/i.test(String(error?.message || error))) return json({ error: 'An account with that email already exists.' }, 409);
     throw error;
   }
+}
+
+async function createGuestSession(request, sql) {
+  if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+  const body = await readJson(request, 2000);
+  const displayName = String(body.name || '').trim().replace(/\s+/g, ' ');
+  if (displayName.length < 2 || displayName.length > 32 || !/^[\p{L}\p{N}][\p{L}\p{N} ._'-]*$/u.test(displayName)) {
+    return json({ error: 'Choose a temporary name using 2–32 letters, numbers, spaces, dots, apostrophes or hyphens.' }, 400);
+  }
+  const handleBase = displayName.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || 'guest';
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const random = crypto.getRandomValues(new Uint16Array(1))[0];
+    const email = handleBase + '@guest' + String(1000 + (random % 9000));
+    const id = crypto.randomUUID();
+    try {
+      const result = await sql.prepare(
+        'INSERT INTO app_users (id, email, display_name, account_type, role, is_developer, password_hash, email_verified) ' +
+        "VALUES (?, ?, ?, 'seeker', 'user', 0, 'GUEST_LOGIN_DISABLED', 1) " +
+        'RETURNING id, email, display_name, account_type, role, is_developer'
+      ).bind(id, email, displayName).all();
+      const user = result.results?.[0];
+      if (!user) throw new Error('Could not create the guest account.');
+      return createSession(request, sql, user);
+    } catch (error) {
+      if (/UNIQUE constraint failed/i.test(String(error?.message || error))) continue;
+      throw error;
+    }
+  }
+  return json({ error: 'Could not create a unique guest name. Try again.' }, 503);
 }
 
 async function requireDeveloper(request, sql) {
@@ -381,6 +419,9 @@ async function handleApi(request, env) {
   if (request.method === 'POST' && path === '/api/auth/sign-up') {
     return signUp(request, sql);
   }
+  if (request.method === 'POST' && path === '/api/auth/guest') {
+    return createGuestSession(request, sql);
+  }
   if (request.method === 'GET' && path === '/api/auth/session') {
     const user = await sessionUser(request, sql);
     return json({ user });
@@ -396,7 +437,7 @@ async function handleApi(request, env) {
   if (memberProfileMatch && request.method === 'GET') {
     const targetId = decodeURIComponent(memberProfileMatch[1]);
     const rows = await query(sql, [
-      'SELECT u.id, u.display_name, u.account_type, p.handle, p.profile_json ' +
+      'SELECT u.id, u.email, u.display_name, u.account_type, p.handle, p.profile_json ' +
       'FROM app_users u LEFT JOIN graha_member_profiles p ON p.user_id = u.id ' +
       'WHERE u.id = ', ' LIMIT 1'
     ], targetId);
@@ -408,7 +449,8 @@ async function handleApi(request, env) {
       userId: row.id,
       displayName: row.display_name,
       accountType: row.account_type,
-      handle: row.handle || '',
+      handle: row.handle || guestHandle(row.email) || '',
+      isGuest: !!guestHandle(row.email),
       bio: profile.bio || '',
       location: profile.location || '',
       chartPreference: profile.chartPreference || 'north',
@@ -425,6 +467,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to save your profile.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot edit profiles. Create a full account to do this.' }, 403);
     const body = await readJson(request);
     const displayName = String(body.displayName || '').trim();
     const handle = String(body.handle || '').trim().replace(/^@/, '');
@@ -468,7 +511,7 @@ async function handleApi(request, env) {
     const viewerId = viewer?.id || '';
     const rows = await query(sql, [
       'SELECT p.id, p.body, p.tags_json, p.forecast, p.thread_id, p.thread_part, p.thread_total, ' +
-      'p.quote_post_id, p.images_json, p.created_at, u.id AS author_id, u.display_name AS author_name, ' +
+      'p.quote_post_id, p.images_json, p.created_at, u.id AS author_id, u.display_name AS author_name, u.email AS author_email, ' +
       '(SELECT COUNT(*) FROM graha_post_likes l WHERE l.post_id = p.id) AS like_count, ' +
       '(SELECT COUNT(*) FROM graha_post_reposts r WHERE r.post_id = p.id) AS repost_count, ' +
       '(SELECT COUNT(*) FROM graha_post_comments c WHERE c.post_id = p.id) AS comment_count, ' +
@@ -485,7 +528,7 @@ async function handleApi(request, env) {
         id: row.id, text: row.body, tags, forecast: isTrue(row.forecast),
         threadId: row.thread_id || null, threadPart: row.thread_part || null,
         threadTotal: row.thread_total || null, quotePostId: row.quote_post_id || null,
-        images, authorId: row.author_id, authorName: row.author_name,
+        images, authorId: row.author_id, authorName: row.author_name, authorHandle: guestHandle(row.author_email),
         likeCount: Number(row.like_count || 0), repostCount: Number(row.repost_count || 0),
         commentCount: Number(row.comment_count || 0),
         liked: Number(row.liked_by_me || 0) > 0, reposted: Number(row.reposted_by_me || 0) > 0,
@@ -499,13 +542,14 @@ async function handleApi(request, env) {
     const postId = decodeURIComponent(postCommentsMatch[1]);
     const postRows = await query(sql, ['SELECT id FROM graha_posts WHERE id = ', ' LIMIT 1'], postId);
     if (!postRows.length) return json({ error: 'Post not found.' }, 404);
-    const rows = await query(sql, ['SELECT c.id, c.body, c.author_id, u.display_name AS author_name, c.created_at FROM graha_post_comments c JOIN app_users u ON u.id = c.author_id WHERE c.post_id = ', ' ORDER BY c.created_at ASC LIMIT 100'], postId);
-    return json({ comments: rows.map(row => ({ id: row.id, text: row.body, authorId: row.author_id, authorName: row.author_name, createdAt: row.created_at })) });
+    const rows = await query(sql, ['SELECT c.id, c.body, c.author_id, u.display_name AS author_name, u.email AS author_email, c.created_at FROM graha_post_comments c JOIN app_users u ON u.id = c.author_id WHERE c.post_id = ', ' ORDER BY c.created_at ASC LIMIT 100'], postId);
+    return json({ comments: rows.map(row => ({ id: row.id, text: row.body, authorId: row.author_id, authorName: row.author_name, authorHandle: guestHandle(row.author_email), createdAt: row.created_at })) });
   }
   if (postCommentsMatch && request.method === 'POST') {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to comment.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot comment. Create a full account to join discussions.' }, 403);
     const postId = decodeURIComponent(postCommentsMatch[1]);
     const postRows = await query(sql, ['SELECT id FROM graha_posts WHERE id = ', ' LIMIT 1'], postId);
     if (!postRows.length) return json({ error: 'Post not found.' }, 404);
@@ -522,6 +566,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to publish a post.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot publish posts. Create a full account to write.' }, 403);
     const body = await readJson(request, 1100000);
     const parts = Array.isArray(body.parts) ? body.parts : [body.text || ''];
     if (!parts.length || parts.length > 25) return json({ error: 'A post or thread must contain 1–25 parts.' }, 400);
@@ -575,6 +620,7 @@ async function handleApi(request, env) {
     if (!user) return json({ error: 'Please sign in to interact with posts.' }, 401);
     const postId = decodeURIComponent(postEngagementMatch[1]);
     const kind = postEngagementMatch[2];
+    if (isGuestUser(user) && kind !== 'like') return json({ error: 'Guest accounts can only like posts. Create a full account to repost.' }, 403);
     const exists = await query(sql, [
       kind === 'like'
         ? 'SELECT post_id FROM graha_post_likes WHERE post_id = '
@@ -625,6 +671,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to save your chart profile.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot save chart profiles. Create a full account to continue.' }, 403);
     await ensureSocialSchema(sql);
     const body = await readJson(request);
     const signs = new Set(['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces']);
@@ -650,13 +697,13 @@ async function handleApi(request, env) {
     await ensureSocialSchema(sql);
     const rows = await query(sql, [`
       SELECT q.id, q.body, q.category, q.author_id AS author_id,
-             u.display_name AS author_name
+             u.display_name AS author_name, u.email AS author_email
       FROM graha_questions q JOIN app_users u ON u.id = q.author_id
       ORDER BY q.created_at DESC LIMIT 100
     `]);
     return json({ questions: rows.map(row => ({
       id: row.id, text: row.body, category: row.category,
-      authorId: row.author_id, authorName: row.author_name
+      authorId: row.author_id, authorName: row.author_name, authorHandle: guestHandle(row.author_email)
     })) });
   }
 
@@ -664,6 +711,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to ask a question.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot ask questions. Create a full account to write.' }, 403);
     await ensureSocialSchema(sql);
     const body = await readJson(request);
     const questionText = String(body.text || '').trim();
@@ -684,12 +732,12 @@ async function handleApi(request, env) {
     await ensureSocialSchema(sql);
     const rows = await query(sql, [
       'SELECT a.id AS id, a.question_id, a.body, a.author_id AS author_id, ' +
-      'u.display_name AS author_name ' +
+      'u.display_name AS author_name, u.email AS author_email ' +
       'FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
     ]);
     return json({ answers: rows.map(row => ({
       id: row.id, questionId: row.question_id, text: row.body,
-      authorId: row.author_id, authorName: row.author_name
+      authorId: row.author_id, authorName: row.author_name, authorHandle: guestHandle(row.author_email)
     })) });
   }
 
@@ -697,6 +745,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to answer.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot answer questions. Create a full account to write.' }, 403);
     if (user.accountType !== 'astrologer' && user.role !== 'astrologer') {
       return json({ error: 'Only astrologer accounts can answer questions.' }, 403);
     }
