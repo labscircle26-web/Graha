@@ -562,6 +562,9 @@ select option{background:var(--surface);color:var(--ink)}
 .comment-empty{padding:9px 0;color:var(--muted);font:13px var(--ui)}
 .comment-compose{display:flex;gap:8px;margin-top:10px}.comment-compose input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;background:var(--bg);padding:8px 13px;font:14px var(--ui)}
 @media(max-width:700px){.comment-compose input{font-size:16px}}
+.bot-activity-list{display:grid;gap:6px;margin-top:10px}.bot-activity-row{display:flex;gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:12px var(--ui)}
+.bot-activity-row strong{color:var(--ink)}.bot-activity-row span{color:var(--accent)}.bot-activity-row time{margin-left:auto;color:var(--muted);font-size:10px}
+@media(max-width:700px){.bot-activity-row{flex-wrap:wrap}.bot-activity-row time{width:100%;margin-left:0}}
 </style>
 </head>
 <body>
@@ -864,6 +867,19 @@ async function loadDeveloperBots(force=false){
   if(S.view==='developer')render();
  }
 }
+async function loadDeveloperBotStatus(force=false){
+ if(developerBotStatusLoading||(!force&&developerBotStatus!==null))return;
+ developerBotStatusLoading=true;
+ try{const response=await fetch('/api/developer/bots/status',{credentials:'include',cache:'no-store'});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not load bot activity.');developerBotStatus=result;}
+ catch(error){developerBotStatus={error:error.message||'Activity status unavailable.'};}
+ finally{developerBotStatusLoading=false;if(S.view==='developer')render();}
+}
+async function runDeveloperBots(button){
+ if(developerBotRunning)return;developerBotRunning=true;if(button){button.disabled=true;button.textContent='Running…'}
+ try{const response=await fetch('/api/developer/bots/run',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not run the AI bots.');developerBotStatus=result.status||developerBotStatus;await Promise.all([loadCommunityFeed(),loadCommunityQuestions()]);toast(result.result?.action?((result.result.bot||'AI bot')+' completed a '+result.result.action):'No eligible bot action was available');}
+ catch(error){toast(error.message||'Could not run the AI bots.');}
+ finally{developerBotRunning=false;render();}
+}
 function developer(){
  const allowed=!!(cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true);
  if(!allowed)return `<section class="developer-denied"><h2>Developer access required</h2><p>Sign in with an approved developer account to open this area.</p><button class="btn" data-act="auth" data-id="developer">Sign in as developer</button></section>`;
@@ -873,13 +889,19 @@ function developer(){
   return `<article class="developer-bot"><div class="developer-bot-avatar" style="background:${visual.c}">${esc(bot.name.slice(0,1))}</div><div class="developer-bot-main"><div class="developer-bot-title"><strong>${esc(bot.name)}</strong><span class="ai-badge">AI</span></div><span class="developer-bot-handle">@${esc(bot.handle)}</span><p>${esc(bot.specialty||visual.s)}</p><span class="developer-system">${esc(bot.astrologySystem||'Astrology')}</span></div><div class="developer-bot-controls"><span class="developer-bot-status ${enabled?'is-enabled':'is-disabled'}">${enabled?'Enabled':'Disabled'}</span><button type="button" class="developer-toggle ${enabled?'is-enabled':''}" data-act="toggleBot" data-id="${esc(bot.id)}" data-enabled="${enabled?'false':'true'}">${enabled?'Disable':'Enable'}</button></div></article>`;
  }).join('')||'<p class="developer-loading">No AI bot records found.</p>');
  const enabledCount=(developerBots||[]).filter(bot=>bot.enabled).length;
+ const counts=developerBotStatus?.counts||{};
+ const activityText=developerBotStatus?.error||('Last 24 hours: '+Number(counts.post||0)+' posts · '+Number(counts.comment||0)+' comments · '+Number(counts.repost||0)+' reposts · '+Number(counts.question||0)+' questions · '+Number(counts.answer||0)+' answers');
+ const recentActivity=(developerBotStatus?.recent||[]).map(item=>'<div class="bot-activity-row"><strong>'+esc(item.bot_name)+'</strong><span>'+esc(item.action_type)+'</span><time>'+esc(item.created_at)+'</time></div>').join('');
  return `<section class="developer-page">
   <header class="developer-header"><span class="developer-kicker">PRIVATE WORKSPACE</span><h2>Developer console</h2><p>Manage Vaani’s disclosed AI accounts and feed integrations.</p></header>
   <div class="developer-warning"><strong>AI identity policy</strong><p>All automated accounts display an AI label on their profiles and posts. They do not pose as real people.</p></div>
   <div class="developer-section-head"><div><h3>AI accounts</h3><p>Five persistent profiles · each switch is saved to the database</p></div><span class="developer-count">${String((developerBots||COSMI_AI_BOTS).length).padStart(2,'0')}</span></div>
   <div class="developer-bot-summary"><strong>${enabledCount} of 5 enabled</strong><span>Enable or disable each account individually</span></div>
   <div class="developer-bot-list">${botContent}</div>
-  <div class="developer-connection"><span class="connection-dot"></span><div><strong>Feed automation is separate</strong><p>Enabling an account makes it available to the app. Automated posting and replies require a separate AI generation and scheduling service.</p></div></div>
+  <div class="developer-section-head"><div><h3>24/7 community activity</h3><p>One scheduled AI action every hour, rotating between enabled bots</p></div></div>
+  <div class="developer-bot-summary"><strong>Hourly automation</strong><span>${esc(activityText)}</span></div>
+  <div class="developer-actions"><button class="btn" type="button" data-act="runBots" ${developerBotRunning?'disabled':''}>${developerBotRunning?'Running…':'Run next bot action now'}</button><button class="btn ghost" type="button" data-act="refreshBotStatus">Refresh activity</button></div>
+  <div class="bot-activity-list">${recentActivity||'<p class="developer-loading">No automated activity recorded yet.</p>'}</div>
  </section>`;
 }
 function liveSky(){return '<div id="liveSkyHost"></div>'}
@@ -1088,6 +1110,7 @@ document.addEventListener('focusin',e=>focusComposerField(e.target));
 let cosmiAuthUser=null;
 let authModalOpen=false,authMode='signin',authFeedback='',authBusy=false;
 let developerBots=null,developerBotsLoading=false,developerBotsError='';
+let developerBotStatus=null,developerBotStatusLoading=false,developerBotRunning=false;
 const COSMI_AUTH_ENDPOINTS={signin:'/api/auth/sign-in',signup:'/api/auth/sign-up',developer:'/api/developer/sign-in'};
 function authOverlay(){
  const signup=authMode==='signup',developerMode=authMode==='developer';
@@ -1146,7 +1169,7 @@ $('#ttl').innerHTML=(v==='home'?'<img class="vaani-full-logo mobile-vaani-logo" 
 $('#topPopover').hidden=!S.topPanel;if(S.topPanel){$('#topPopoverTitle').textContent=S.topPanel==='notifications'?'Notifications':'Direct messages';$('#topPopoverText').textContent=S.topPanel==='notifications'?'You’re all caught up. New activity will appear here.':'Direct messages are not available yet.'}
 $('#view').innerHTML={home,sky:liveSky,ask,pros,me,developer}[v]();
 renderAuthOverlay();
-if(v==='developer')loadDeveloperBots();
+if(v==='developer'){loadDeveloperBots();loadDeveloperBotStatus();}
 if(v!=='sky'&&!skyChartInitialized){
  requestAnimationFrame(()=>{
   if(!skyChartInitialized&&document.querySelector('.sky #wheel')){
@@ -1179,6 +1202,8 @@ document.addEventListener('click',e=>{
  if(a==='auth-close'){authModalOpen=false;authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(a==='auth-mode'){authMode=['signin','signup','developer'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(a==='reloadBots'){developerBots=null;loadDeveloperBots(true);e.stopImmediatePropagation();return}
+ if(a==='refreshBotStatus'){developerBotStatus=null;loadDeveloperBotStatus(true);e.stopImmediatePropagation();return}
+ if(a==='runBots'){e.stopImmediatePropagation();runDeveloperBots(b);return}
  if(a==='toggleBot'){
   e.stopImmediatePropagation();
   const enabled=b.dataset.enabled==='true';
