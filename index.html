@@ -1088,7 +1088,7 @@ function me(){
   const visible=S.profileTab==='forecasts'?mine.filter(p=>p.f):mine;
   content=visible.length?visible.map(post).join(''):`<div class="profile-empty">${S.profileTab==='forecasts'?'No forecasts published yet.':'No posts yet.'}${isMine?'<br>Share your first post from Home.':''}</div>`;
  }
- return `<div class="profile-page">${top}${S.ed&&isMine?profileEditor(u,isAstro):''}${tabbar}${S.profileTab==='posts'?'<div class="profile-feed-heading">Posts by '+esc(u.n)+'</div>':''}${content}</div>`;
+ return `<div class="profile-page">${top}${S.ed&&isMine&&cosmiCanWrite()?profileEditor(u,isAstro):''}${tabbar}${S.profileTab==='posts'?'<div class="profile-feed-heading">Posts by '+esc(u.n)+'</div>':''}${content}</div>`;
 }
 function syncComposerToVisibleViewport(){
  const modal=document.querySelector('.composer-box.compose-open');
@@ -1143,7 +1143,7 @@ function renderAuthOverlay(){const root=$('#authRoot');if(root)root.innerHTML=au
 window.cosmiSetAuthUser=function(user){
  cosmiAuthUser=user||null;
  if(user){
-  U.you.accountId=user.id;U.you.n=user.displayName||user.name||U.you.n;U.you.isGuest=user.isGuest===true;if(user.isGuest&&user.email)U.you.h=user.email;
+  U.you.accountId=user.id;U.you.n=user.displayName||user.name||U.you.n;U.you.isGuest=user.isGuest===true;if(user.isGuest&&user.email){U.you.h=user.email;S.ed=false;S.composeOpen=false;S.quote=null;S.draft='';S.mediaDraft=[];S.threadMode=false;S.threadDrafts=['']}
   S.isDeveloper=user.role==='developer'&&user.isDeveloper===true;
   if(S.isDeveloper){S.role='seeker';S.view='developer'}
   else if(user.role==='astrologer'||user.accountType==='astrologer')S.role='astrologer';
