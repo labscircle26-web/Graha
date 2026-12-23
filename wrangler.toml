@@ -8,6 +8,9 @@ directory = "."
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
+[vars]
+DEVELOPER_LOGIN_EMAIL = "developer@vaani.app"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "graha-db"
