@@ -1583,7 +1583,7 @@ function drawChart(style){
     const houseIndex=c[0]-1,signIndex=(ascSign+houseIndex)%12,signNumber=signIndex+1,isAsc=houseIndex===0;
     const count=currentPositions.filter(p=>p.signIndex===signIndex).length;
     const cornerHouse=![0,3,6,9].includes(houseIndex);
-    const perRow=cornerHouse?(count>4?3:2):(count>8?5:4);
+    const perRow=cornerHouse?(count>8?4:count>4?3:2):(count>8?5:4);
     const baseY=c[2]+(isAsc&&count>4?18:isAsc?12:10);
     const align=c[2]>=200?'up':c[2]<=31||isAsc?'down':'middle';
     const block=planetSvgBlock(signIndex,c[1],baseY,{perRow,fontSize:cornerHouse?7.3:8.1,lineHeight:cornerHouse?8:9,align});
