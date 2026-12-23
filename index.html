@@ -474,7 +474,7 @@ select option{background:var(--surface);color:var(--ink)}
 .auth-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.auth-eyebrow,.developer-kicker{font:700 10px var(--ui);letter-spacing:.14em;color:var(--accent)}
 .auth-head h2{margin:6px 0 4px;font:700 25px var(--ui);color:var(--ink)}.auth-head p{margin:0;color:var(--muted);font:13px/1.5 var(--ui)}
 .auth-close{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:none;color:var(--ink);font:24px var(--ui);cursor:pointer}
-.auth-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:4px;margin:20px 0 17px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.auth-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px;margin:20px 0 17px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
 .auth-tabs button{padding:9px 5px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:600 12px var(--ui)}
 .auth-tabs button.on{color:var(--ink);background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,white 6%),var(--surface));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.28)}
 .auth-form{display:grid;gap:12px}.auth-form label{display:grid;gap:6px;color:var(--ink);font:600 12px var(--ui)}
@@ -1121,26 +1121,23 @@ let developerBots=null,developerBotsLoading=false,developerBotsError='';
 let developerBotStatus=null,developerBotStatusLoading=false,developerBotRunning=false;
 const COSMI_AUTH_ENDPOINTS={signin:'/api/auth/sign-in',signup:'/api/auth/sign-up',guest:'/api/auth/guest',developer:'/api/developer/sign-in'};
 function authOverlay(){
- const signup=authMode==='signup',developerMode=authMode==='developer';
- return `<div class="auth-backdrop" id="authBackdrop">
-  <section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-   <div class="auth-head"><div><span class="auth-eyebrow">WELCOME TO VAANI</span><h2 id="authTitle">${developerMode?'Developer access':signup?'Create your account':'Sign in'}</h2><p>${developerMode?'Use your approved developer account. Access is checked by the server.':signup?'Join the astrology community.':'Continue to your Vaani account.'}</p></div><button type="button" class="auth-close" data-act="auth-close" aria-label="Close">×</button></div>
-   <div class="auth-tabs" role="tablist" aria-label="Account access">
-    <button type="button" role="tab" aria-selected="${authMode==='signin'}" class="${authMode==='signin'?'on':''}" data-act="auth-mode" data-id="signin">Sign in</button>
-    <button type="button" role="tab" aria-selected="${signup}" class="${signup?'on':''}" data-act="auth-mode" data-id="signup">Sign up</button>
-    <button type="button" role="tab" aria-selected="${developerMode}" class="${developerMode?'on':''}" data-act="auth-mode" data-id="developer">Developer</button>
-   </div>
-   <form class="auth-form" id="authForm" data-mode="${authMode}">
-    ${signup?`<label>Display name<input name="name" type="text" maxlength="48" autocomplete="name" placeholder="Your name" required></label>
-    <label>Account type<select name="accountType"><option value="seeker">Seeker</option><option value="astrologer">Astrologer</option></select></label>`:''}
-    <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
-    <label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="8" placeholder="${signup?'At least 8 characters':'Your password'}" required></label>
-    <button class="btn auth-submit" type="submit" ${authBusy?'disabled':''}>${authBusy?'Please wait…':developerMode?'Sign in as developer':signup?'Create account':'Sign in'}</button>
-    <p class="auth-feedback" id="authFeedback" role="status" aria-live="polite">${esc(authFeedback|| (developerMode?'Developer access requires a server-approved developer account.':''))}</p>
-   </form>
-   <p class="auth-foot">Your password is sent only to the secure sign-in endpoint. Vaani does not store it in the browser.</p>
-  </section>
- </div>`;
+ const signup=authMode==='signup',developerMode=authMode==='developer',guestMode=authMode==='guest';
+ const title=developerMode?'Developer access':guestMode?'Continue as guest':signup?'Create your account':'Sign in';
+ const description=developerMode?'Use your approved developer account. Access is checked by the server.':guestMode?'Choose a temporary name to enter guest mode.':signup?'Join the astrology community.':'Continue to your Vaani account.';
+ return '<div class="auth-backdrop" id="authBackdrop"><section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">'+
+ '<div class="auth-head"><div><span class="auth-eyebrow">WELCOME TO VAANI</span><h2 id="authTitle">'+title+'</h2><p>'+description+'</p></div><button type="button" class="auth-close" data-act="auth-close" aria-label="Close">×</button></div>'+
+ '<div class="auth-tabs" role="tablist" aria-label="Account access">'+
+ '<button type="button" role="tab" aria-selected="'+(authMode==='signin')+'" class="'+(authMode==='signin'?'on':'')+'" data-act="auth-mode" data-id="signin">Sign in</button>'+
+ '<button type="button" role="tab" aria-selected="'+signup+'" class="'+(signup?'on':'')+'" data-act="auth-mode" data-id="signup">Sign up</button>'+
+ '<button type="button" role="tab" aria-selected="'+guestMode+'" class="'+(guestMode?'on':'')+'" data-act="auth-mode" data-id="guest">Guest</button>'+
+ '<button type="button" role="tab" aria-selected="'+developerMode+'" class="'+(developerMode?'on':'')+'" data-act="auth-mode" data-id="developer">Developer</button></div>'+
+ '<form class="auth-form" id="authForm" data-mode="'+authMode+'">'+
+ (guestMode?'<label>Temporary name<input name="name" type="text" minlength="2" maxlength="32" autocomplete="nickname" placeholder="e.g. Singh" required></label>':'')+
+ (signup?'<label>Display name<input name="name" type="text" maxlength="48" autocomplete="name" placeholder="Your name" required></label><label>Account type<select name="accountType"><option value="seeker">Seeker</option><option value="astrologer">Astrologer</option></select></label>':'')+
+ (guestMode?'':'<label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label><label>Password<input name="password" type="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" placeholder="'+(signup?'At least 8 characters':'Your password')+'" required></label>')+
+ '<button class="btn auth-submit" type="submit" '+(authBusy?'disabled':'')+'>'+(authBusy?'Please wait…':developerMode?'Sign in as developer':guestMode?'Continue as guest':signup?'Create account':'Sign in')+'</button>'+
+ '<p class="auth-feedback" id="authFeedback" role="status" aria-live="polite">'+esc(authFeedback||(developerMode?'Developer access requires a server-approved developer account.':''))+'</p></form>'+
+ '<p class="auth-foot">'+(guestMode?'Guest access lasts 7 days. Guests can like posts, view profiles and contact astrologers, but cannot publish, comment or write.':'Your password is sent only to the secure sign-in endpoint. Vaani does not store it in the browser.')+'</p></section></div>';
 }
 function renderAuthOverlay(){const root=$('#authRoot');if(root)root.innerHTML=authModalOpen?authOverlay():''}
 window.cosmiSetAuthUser=function(user){
@@ -1208,9 +1205,10 @@ document.addEventListener('click',e=>{
  if(e.target.id==='authBackdrop'){authModalOpen=false;authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(!b)return;
  const a=b.dataset.act,id=b.dataset.id;
- if(a==='auth'){authModalOpen=true;authMode=id==='developer'?'developer':'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
+ if(a==='auth'){authModalOpen=true;authMode=['developer','guest'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(a==='auth-close'){authModalOpen=false;authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
- if(a==='auth-mode'){authMode=['signin','signup','developer'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
+  if(a==='signout'){fetch('/api/auth/sign-out',{method:'POST',credentials:'include'}).finally(()=>{authModalOpen=false;window.cosmiSetAuthUser(null);toast('Signed out')});e.stopImmediatePropagation();return}
+ if(a==='auth-mode'){authMode=['signin','signup','guest','developer'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(a==='reloadBots'){developerBots=null;loadDeveloperBots(true);e.stopImmediatePropagation();return}
  if(a==='refreshBotStatus'){developerBotStatus=null;loadDeveloperBotStatus(true);e.stopImmediatePropagation();return}
  if(a==='runBots'){e.stopImmediatePropagation();runDeveloperBots(b);return}
