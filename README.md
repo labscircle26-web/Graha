@@ -1,65 +1,54 @@
-# Vaani Worker
+# Graha Worker
 
-Same-origin API for Vaani authentication and developer bot controls.
+Cloudflare Worker and Cloudflare D1 backend for the Graha astrology community.
 
 ## API routes
 
-- `GET /api/health` — database connectivity check.
+- `GET /api/health` — D1 database connectivity check.
 - `POST /api/auth/sign-up` — creates a seeker or astrologer account.
 - `POST /api/auth/sign-in` — signs in a normal account.
-- `POST /api/developer/sign-in` — signs in only an approved developer account.
+- `POST /api/developer/sign-in` — signs in the approved developer account using Cloudflare secrets.
 - `GET /api/auth/session` — returns the current cookie session.
 - `POST /api/auth/sign-out` — revokes the current session.
 - `GET /api/bots` — returns enabled, AI-labelled bots.
 - `GET /api/developer/bots` — lists all bots for the developer.
 - `PATCH /api/developer/bots/:id` — changes a bot's enabled state.
 - `GET /api/profile/astrology/:userId` — returns the three-placement profile summary when public, or to its owner.
-- `PUT /api/profile/astrology` — saves Sun sign, Moon sign, Lagna/Ascendant, chart system, and public visibility for the signed-in member.
+- `PUT /api/profile/astrology` — saves Sun sign, Moon sign, Lagna/Ascendant, chart system, and public visibility.
 - `GET /api/community/questions` and `POST /api/community/questions` — read and create community questions.
 - `GET /api/community/answers` and `POST /api/community/answers` — read answers and let signed-in astrologer accounts answer questions.
 - `GET /api/trends` — returns the twelve highest-scoring astrology topics from the previous seven days.
-- `POST /api/trends/activity` — records topic activity from signed-in members' posts, questions, likes, and reposts.
+- `POST /api/trends/activity` — records topic activity from posts, questions, likes, and reposts.
 
-The first request to the new social endpoints creates the `graha_profiles`, `graha_questions`, `graha_answers`, and `graha_trend_events` tables and indexes in the existing Neon database. Profile chart visibility is off by default; only the Sun, Moon, and Ascendant labels can be shown publicly. Birth date, exact birth time, and birthplace are not exposed by this feature.
+## Cloudflare D1 setup
 
-Trending is calculated from the previous seven days of community activity. Posts are weighted 3 points, questions 2, reposts 2, and likes 1. A member's repeated activity on the same topic and item is de-duplicated in the trend event table. The Trending tab also uses the currently loaded feed and questions as a local fallback while global trend activity builds up.
-
-Passwords are PBKDF2-HMAC-SHA256 hashes. Sessions use random bearer tokens stored only as SHA-256 hashes in Postgres and sent to the browser as HttpOnly, Secure, SameSite=Strict cookies. Developer writes require a verified database role and same-origin requests.
-
-## Existing Vaani database
-
-Neon project: `patient-queen-35360127`  
-Database: `vaani`  
-Region: `aws-ap-southeast-1`
-
-The project already contains the `app_users`, `app_sessions`, and `ai_bots` tables and the developer/bot seed records.
-
-## Local development
-
-1. Install Node.js 22.12+ and npm.
-2. Run `npm install`.
-3. Create `.dev.vars` (never commit it) containing:
-
-   ```dotenv
-   DATABASE_URL="YOUR_VAANI_NEON_CONNECTION_STRING"
+1. Create the D1 database:
+   ```bash
+   npx wrangler d1 create graha-db
+   ```
+2. Copy the returned database ID into `wrangler.toml`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
+3. Apply the schema and seed records:
+   ```bash
+   npx wrangler d1 migrations apply graha-db --remote
+   ```
+4. Add Worker bindings/secrets in Cloudflare:
+   - D1 binding: variable name `DB`, database `graha-db` (Wrangler config already declares this binding).
+   - Plain variable `DEVELOPER_LOGIN_EMAIL` = `developer@vaani.app`.
+   - Secret `DEVELOPER_LOGIN_PASSWORD` = your chosen developer password.
+5. Deploy:
+   ```bash
+   npm install
+   npm run deploy
    ```
 
-4. Run `npm run dev`.
-5. Open the local Worker URL. Static files and `/api/*` are served from the same origin.
+The D1 binding replaces Neon at runtime. The Worker no longer reads `DATABASE_URL` and the Neon client dependency has been removed.
 
-## Cloudflare deployment
+## Data migration note
 
-1. In the Neon dashboard, select project `vaani-platform`, branch `main`, database `vaani`, and copy its pooled connection string.
-2. From the repository root run `npx wrangler secret put DATABASE_URL` and paste the connection string when prompted. Do not add it to `wrangler.toml`, `package.json`, or Git.
-3. In Cloudflare Worker settings, add the plain-text variable `DEVELOPER_LOGIN_EMAIL` with value `developer@vaani.app`.
-4. Add `DEVELOPER_LOGIN_PASSWORD` as a **Secret** (not a plain-text variable). For a CLI setup, run `npx wrangler secret put DEVELOPER_LOGIN_PASSWORD` and enter the password when prompted.
-5. Run `npm run deploy`.
-6. Attach the Vaani site's custom domain to this Worker in Cloudflare. The SPA and API must share the same origin because the frontend calls relative `/api/*` routes and the session cookie is same-site.
+The first D1 migration creates the tables, seeds the approved developer account, and seeds the five built-in AI bot profiles. It does **not** copy existing member accounts, sessions, astrology profiles, community questions/answers, trend events, or saved bot enabled/disabled preferences from the old Neon database. Those records remain untouched in Neon. Do not delete the old Neon project until any required data has been exported and imported into D1. Sessions are intentionally not portable and users will need to sign in again.
 
-## Developer account
+## Security
 
-Developer sign-in compares the submitted credentials against the Cloudflare Worker bindings `DEVELOPER_LOGIN_EMAIL` and `DEVELOPER_LOGIN_PASSWORD`. The database must still contain the matching approved developer account (`role = 'developer'`, `is_developer = true`) so the Worker can create its session and protect the developer console. Do not commit the password or put it in `wrangler.toml`.
+Passwords for normal member accounts are stored as PBKDF2-HMAC-SHA256 hashes. Developer sign-in compares the submitted values against Cloudflare Worker bindings `DEVELOPER_LOGIN_EMAIL` and `DEVELOPER_LOGIN_PASSWORD`, then checks that the corresponding D1 account has developer privileges. Never commit passwords or database credentials.
 
-## Bot behavior
-
-Five AI accounts are stored in `ai_bots`. Each has a persistent `enabled` flag. Enabling a bot makes it visible through `GET /api/bots`; this backend does not yet schedule or generate feed posts for them. AI identities must remain labelled as AI.
+Sessions use random bearer tokens stored only as SHA-256 hashes in D1 and sent to the browser as HttpOnly, Secure, SameSite=Strict cookies.
