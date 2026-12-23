@@ -914,8 +914,8 @@ function developer(){
 }
 function liveSky(){return '<div id="liveSkyHost"></div>'}
 function ask(){
- const isAstrologer=S.role==='astrologer';
- let html='<div class="box">'+av('you')+'<div style="flex:1"><textarea id="qd" placeholder="Ask a question. Add your birth details if you want a personal answer." aria-label="Your question">'+esc(S.qd)+'</textarea><div class="row"><select id="qtag" aria-label="Category">'+opts(TAGS,S.qtag)+'</select><button class="btn" data-act="ask">Ask question</button></div></div></div>';
+ const isAstrologer=cosmiCanWrite()&&S.role==='astrologer';
+ let html=cosmiCanWrite()?'<div class="box">'+av('you')+'<div style="flex:1"><textarea id="qd" placeholder="Ask a question. Add your birth details if you want a personal answer." aria-label="Your question">'+esc(S.qd)+'</textarea><div class="row"><select id="qtag" aria-label="Category">'+opts(TAGS,S.qtag)+'</select><button class="btn" data-act="ask">Ask question</button></div></div></div>':'<div class="guest-access-note">'+(cosmiGuest()?'Guest accounts can read questions and answers but cannot write. Create a full account to participate.':'Browsing as a viewer. Sign in with a full account to ask questions.')+'</div>';
  html+=S.qs.map(q=>{
   const answers=q.a.map(x=>'<div class="ans">'+nm(x.b)+'<p>'+esc(x.t)+'</p></div>').join('');
   return '<section class="q">'+nm(q.b)+' <span class="hint">· '+esc(q.g)+'</span><h3>'+esc(q.t)+'</h3>'+(answers||'<div class="hint">No answers yet.</div>')+
