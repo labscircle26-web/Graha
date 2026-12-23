@@ -1,5 +1,3 @@
-import { neon } from '@neondatabase/serverless';
-
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 const PBKDF2_ITERATIONS = 310000;
 const COOKIE_NAME = 'vaani_session';
@@ -18,13 +16,15 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-function query(sql, parts, ...values) {
+async function query(db, parts, ...values) {
   let statement = String(parts[0] || '');
-  const placeholder = String.fromCharCode(36);
   for (let index = 1; index < parts.length; index++) {
-    statement += placeholder + index + String(parts[index] || '');
+    statement += '?' + String(parts[index] || '');
   }
-  return sql.query(statement, values);
+  const prepared = db.prepare(statement);
+  const bound = values.length ? prepared.bind(...values) : prepared;
+  const result = await bound.all();
+  return result.results || [];
 }
 
 function base64url(bytes) {
@@ -121,6 +121,8 @@ async function readJson(request) {
   }
 }
 
+function isTrue(value) { return value === true || value === 1; }
+
 function publicUser(row) {
   return {
     id: row.id,
@@ -129,7 +131,7 @@ function publicUser(row) {
     displayName: row.display_name,
     accountType: row.account_type,
     role: row.role,
-    isDeveloper: row.is_developer === true,
+    isDeveloper: isTrue(row.is_developer),
     isPro: false,
     pro: false
   };
@@ -143,7 +145,7 @@ function publicBot(row) {
     astrologySystem: row.astrology_system,
     specialty: row.specialty,
     bio: row.bio,
-    isAI: row.is_ai === true,
+    isAI: isTrue(row.is_ai),
     enabled: row.enabled === true
   };
 }
@@ -155,7 +157,7 @@ async function sessionUser(request, sql) {
   const rows = await query(sql, [
     'SELECT u.id, u.email, u.display_name, u.account_type, u.role, u.is_developer ' +
     'FROM app_sessions s JOIN app_users u ON u.id = s.user_id ' +
-    'WHERE s.token_hash = ', ' AND s.expires_at > now() LIMIT 1'
+    'WHERE s.token_hash = ', " AND julianday(s.expires_at) > julianday('now') LIMIT 1"
   ], tokenHash);
   return rows[0] ? publicUser(rows[0]) : null;
 }
@@ -163,14 +165,14 @@ async function sessionUser(request, sql) {
 async function createSession(request, sql, user) {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
+  const expiresAt = new Date(Date.CURRENT_TIMESTAMP + SESSION_TTL_SECONDS * 1000).toISOString();
   await query(sql, [
     'INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES (',
     ', ',
     ', ',
     ')'
   ], tokenHash, user.id, expiresAt);
-  await query(sql, ['UPDATE app_users SET last_login_at = now() WHERE id = ', ''], user.id);
+  await query(sql, ['UPDATE app_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ', ''], user.id);
   return json({ ok: true, user: publicUser(user) }, 200, { 'Set-Cookie': sessionCookie(token) });
 }
 
@@ -200,7 +202,7 @@ async function authenticate(request, env, sql, developerOnly = false) {
   ], email);
   const user = rows[0];
   if (!user) return json({ error: 'Email or password is incorrect.' }, 401);
-  if (developerOnly && !(user.role === 'developer' && user.is_developer === true)) {
+  if (developerOnly && !(user.role === 'developer' && isTrue(user.is_developer))) {
     return json({ error: 'This account does not have developer access.' }, 403);
   }
   if (!developerOnly) {
@@ -241,7 +243,7 @@ async function signUp(request, sql) {
     ], id, email, displayName, accountType, 'user', false, passwordHash);
     return createSession(request, sql, rows[0]);
   } catch (error) {
-    if (String(error?.code || '') === '23505') return json({ error: 'An account with that email already exists.' }, 409);
+    if (String(error?.code || '') === '23505' || /UNIQUE constraint failed/i.test(String(error?.message || error))) return json({ error: 'An account with that email already exists.' }, 409);
     throw error;
   }
 }
@@ -256,49 +258,8 @@ async function requireDeveloper(request, sql) {
 }
 
 
-let socialSchemaReady = false;
-
-async function ensureSocialSchema(sql) {
-  if (socialSchemaReady) return;
-  await query(sql, [`
-    CREATE TABLE IF NOT EXISTS graha_profiles AS
-    SELECT id AS user_id, NULL::text AS sun_sign, NULL::text AS moon_sign,
-           NULL::text AS ascendant, 'Vedic'::text AS chart_system,
-           false AS show_astrology, now() AS updated_at
-    FROM app_users WHERE false
-  `]);
-  await query(sql, [`
-    CREATE TABLE IF NOT EXISTS graha_questions AS
-    SELECT gen_random_uuid()::text AS id, ''::text AS body, 'General Astrology'::text AS category,
-           id AS author_id, now() AS created_at
-    FROM app_users WHERE false
-  `]);
-  await query(sql, [`
-    CREATE TABLE IF NOT EXISTS graha_answers AS
-    SELECT gen_random_uuid() AS id, ''::text AS question_id, ''::text AS body,
-           id AS author_id, now() AS created_at
-    FROM app_users WHERE false
-  `]);
-  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_profiles_user_id_idx ON graha_profiles(user_id)']);
-  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_questions_id_idx ON graha_questions(id)']);
-  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_questions_created_at_idx ON graha_questions(created_at)']);
-  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_answers_id_idx ON graha_answers(id)']);
-  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_answers_question_id_idx ON graha_answers(question_id)']);
-  await query(sql, [`
-    CREATE TABLE IF NOT EXISTS graha_trend_events (
-      id uuid PRIMARY KEY,
-      topic text NOT NULL,
-      event_type text NOT NULL,
-      subject_id text NOT NULL,
-      actor_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
-      created_at timestamptz NOT NULL DEFAULT now()
-    )
-  `]);
-  await query(sql, ['CREATE UNIQUE INDEX IF NOT EXISTS graha_trend_events_unique_idx ON graha_trend_events(actor_id, subject_id, topic, event_type)']);
-  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_trend_events_recent_idx ON graha_trend_events(created_at DESC)']);
-  await query(sql, ['CREATE INDEX IF NOT EXISTS graha_trend_events_topic_idx ON graha_trend_events(topic, created_at DESC)']);
-  socialSchemaReady = true;
-}
+// D1 tables and indexes are provisioned by migrations/0001_init.sql.
+async function ensureSocialSchema() { /* schema is applied before deployment */ }
 
 async function signedInUser(request, sql) {
   const user = await sessionUser(request, sql);
@@ -315,11 +276,11 @@ async function handleApi(request, env) {
     return json({ error: 'Static asset binding ASSETS is not configured.' }, 500);
   }
 
-  if (!env.DATABASE_URL) return json({ error: 'DATABASE_URL secret is not configured on this Worker.' }, 503);
-  const sql = neon(env.DATABASE_URL);
+  if (!env.DB) return json({ error: 'D1 binding DB is not configured on this Worker.' }, 503);
+  const sql = env.DB;
 
   if (request.method === 'GET' && path === '/api/health') {
-    const rows = await query(sql, ['SELECT now() AS database_time']);
+    const rows = await query(sql, ['SELECT CURRENT_TIMESTAMP AS database_time']);
     return json({ ok: true, database: 'connected', time: rows[0].database_time });
   }
 
@@ -354,13 +315,13 @@ async function handleApi(request, env) {
       'FROM graha_profiles WHERE user_id = ', ' LIMIT 1'
     ], targetId);
     const row = rows[0];
-    if (!row || (row.show_astrology !== true && viewer?.id !== targetId)) return json({ profile: null });
+    if (!row || (!isTrue(row.show_astrology) && viewer?.id !== targetId)) return json({ profile: null });
     return json({ profile: {
       sunSign: row.sun_sign || '',
       moonSign: row.moon_sign || '',
       ascendant: row.ascendant || '',
       chartSystem: row.chart_system || 'Vedic',
-      showAstrology: row.show_astrology === true
+      showAstrology: isTrue(row.show_astrology)
     } });
   }
 
@@ -383,7 +344,7 @@ async function handleApi(request, env) {
       'INSERT INTO graha_profiles (user_id, sun_sign, moon_sign, ascendant, chart_system, show_astrology, updated_at) VALUES (',
       ', ', ', ', ', ', ', ', ', ', ') ON CONFLICT (user_id) DO UPDATE SET sun_sign = EXCLUDED.sun_sign, ' +
       'moon_sign = EXCLUDED.moon_sign, ascendant = EXCLUDED.ascendant, ' +
-      'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = now()'
+      'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = CURRENT_TIMESTAMP'
     ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology);
     return json({ ok: true });
   }
@@ -392,7 +353,7 @@ async function handleApi(request, env) {
   if (request.method === 'GET' && path === '/api/community/questions') {
     await ensureSocialSchema(sql);
     const rows = await query(sql, [`
-      SELECT q.id, q.body, q.category, q.author_id::text AS author_id,
+      SELECT q.id, q.body, q.category, q.author_id AS author_id,
              u.display_name AS author_name
       FROM graha_questions q JOIN app_users u ON u.id = q.author_id
       ORDER BY q.created_at DESC LIMIT 100
@@ -415,7 +376,7 @@ async function handleApi(request, env) {
     const questionId = crypto.randomUUID();
     await query(sql, [
       'INSERT INTO graha_questions (id, body, category, author_id, created_at) VALUES (',
-      ', ', ', ', ', ', ', now())'
+      ', ', ', ', ', ', ', CURRENT_TIMESTAMP)'
     ], questionId, questionText, category, user.id);
     return json({ question: {
       id: questionId, text: questionText, category,
@@ -426,7 +387,7 @@ async function handleApi(request, env) {
   if (request.method === 'GET' && path === '/api/community/answers') {
     await ensureSocialSchema(sql);
     const rows = await query(sql, [
-      'SELECT a.id::text AS id, a.question_id, a.body, a.author_id::text AS author_id, ' +
+      'SELECT a.id AS id, a.question_id, a.body, a.author_id AS author_id, ' +
       'u.display_name AS author_name ' +
       'FROM graha_answers a JOIN app_users u ON u.id = a.author_id ORDER BY a.created_at'
     ]);
@@ -452,7 +413,7 @@ async function handleApi(request, env) {
     const answerId = crypto.randomUUID();
     await query(sql, [
       'INSERT INTO graha_answers (id, question_id, body, author_id, created_at) VALUES (',
-      ', ', ', ', ', ', ', now())'
+      ', ', ', ', ', ', ', CURRENT_TIMESTAMP)'
     ], answerId, questionId, answerText, user.id);
     return json({ answer: {
       id: answerId, questionId, text: answerText, authorId: user.id,
@@ -465,15 +426,15 @@ async function handleApi(request, env) {
     await ensureSocialSchema(sql);
     const rows = await query(sql, [`
       SELECT topic,
-             COUNT(*)::int AS activity_count,
-             COUNT(*) FILTER (WHERE event_type IN ('post','question'))::int AS discussion_count,
-             COUNT(*) FILTER (WHERE event_type = 'post')::int AS post_count,
-             COUNT(*) FILTER (WHERE event_type = 'question')::int AS question_count,
-             COUNT(*) FILTER (WHERE event_type IN ('like','repost'))::int AS engagement_count,
-             SUM(CASE event_type WHEN 'post' THEN 3 WHEN 'question' THEN 2 WHEN 'repost' THEN 2 ELSE 1 END)::int AS trend_score,
+             COUNT(*) AS activity_count,
+             COUNT(*) FILTER (WHERE event_type IN ('post','question')) AS discussion_count,
+             COUNT(*) FILTER (WHERE event_type = 'post') AS post_count,
+             COUNT(*) FILTER (WHERE event_type = 'question') AS question_count,
+             COUNT(*) FILTER (WHERE event_type IN ('like','repost')) AS engagement_count,
+             SUM(CASE event_type WHEN 'post' THEN 3 WHEN 'question' THEN 2 WHEN 'repost' THEN 2 ELSE 1 END) AS trend_score,
              MAX(created_at) AS last_activity
       FROM graha_trend_events
-      WHERE created_at >= now() - interval '7 days'
+      WHERE created_at >= datetime('now', '-7 days')
       GROUP BY topic
       ORDER BY trend_score DESC, last_activity DESC
       LIMIT 12
@@ -505,7 +466,7 @@ async function handleApi(request, env) {
     for (const topic of normalized) {
       await query(sql, [
         'INSERT INTO graha_trend_events (id, topic, event_type, subject_id, actor_id, created_at) VALUES (',
-        ', ', ', ', ', ', ', ', ', now()) ON CONFLICT (actor_id, subject_id, topic, event_type) DO NOTHING'
+        ', ', ', ', ', ', ', ', ', CURRENT_TIMESTAMP) ON CONFLICT (actor_id, subject_id, topic, event_type) DO NOTHING'
       ], crypto.randomUUID(), topic, eventType, subjectId, user.id);
     }
     return json({ ok: true, recorded: normalized.length });
@@ -537,7 +498,7 @@ async function handleApi(request, env) {
     const body = await readJson(request);
     if (typeof body.enabled !== 'boolean') return json({ error: 'enabled must be true or false.' }, 400);
     const rows = await query(sql, [
-      'UPDATE ai_bots SET enabled = ', ', updated_at = now() WHERE id = ', ' ' +
+      'UPDATE ai_bots SET enabled = ', ', updated_at = CURRENT_TIMESTAMP WHERE id = ', ' ' +
       'RETURNING id, name, handle, astrology_system, specialty, bio, is_ai, enabled'
     ], body.enabled, botMatch[1]);
     if (!rows[0]) return json({ error: 'Bot not found.' }, 404);
