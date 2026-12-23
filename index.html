@@ -518,6 +518,42 @@ select option{background:var(--surface);color:var(--ink)}
 .developer-system{display:inline-block;margin-top:5px;padding:2px 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:600 9px var(--ui)}
 .developer-loading{padding:20px 12px;color:var(--muted);font:13px var(--ui)}
 @media(max-width:700px){.developer-bot-summary{align-items:flex-start;flex-direction:column;gap:3px}.developer-bot{align-items:center}.developer-bot-controls{gap:5px}.developer-toggle{min-width:70px}}
+
+/* Vaani mobile header: keep the brand mark compact and prevent image-driven header growth */
+@media (max-width:700px){
+  .top{
+    min-height:58px;
+    height:58px;
+    padding:7px 14px;
+    gap:8px;
+    align-items:center;
+  }
+  .top h1,
+  .top h1.home-brand{
+    min-height:0;
+    height:42px;
+    max-height:42px;
+    margin:0;
+    padding:0;
+    line-height:1;
+    flex:1 1 auto;
+    min-width:0;
+    overflow:hidden;
+  }
+  .top h1.home-brand img.mobile-vaani-logo,
+  .top h1 img.mobile-vaani-logo{
+    display:block;
+    width:44px;
+    min-width:44px;
+    max-width:44px;
+    height:44px;
+    max-height:44px;
+    object-fit:contain;
+  }
+  .top-actions{flex:0 0 auto;gap:6px}
+  .top-icon{width:34px;height:34px}
+}
+
 </style>
 </head>
 <body>
