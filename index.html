@@ -1236,9 +1236,9 @@ document.addEventListener('submit',async e=>{
  const form=e.target.closest('#authForm');if(!form)return;
  e.preventDefault();if(authBusy)return;
  const data=new FormData(form),mode=form.dataset.mode;
- const payload={email:String(data.get('email')||'').trim(),password:String(data.get('password')||'')};
+ const payload=mode==='guest'?{name:String(data.get('name')||'').trim()}:{email:String(data.get('email')||'').trim(),password:String(data.get('password')||'')};
  if(mode==='signup'){payload.name=String(data.get('name')||'').trim();payload.accountType=String(data.get('accountType')||'seeker')}
- if(!payload.email||!payload.password){const status=$('#authFeedback');if(status)status.textContent='Enter your email and password.';return}
+ if(mode==='guest'?(payload.name.length<2||payload.name.length>32):(!payload.email||!payload.password)){const status=$('#authFeedback');if(status)status.textContent=mode==='guest'?'Enter a temporary name (2–32 characters).':'Enter your email and password.';return}
  authBusy=true;
  const button=form.querySelector('.auth-submit');if(button){button.disabled=true;button.textContent='Please wait…'}
  const status=$('#authFeedback');if(status)status.textContent='';
@@ -1253,6 +1253,7 @@ document.addEventListener('submit',async e=>{
   const user=result.user||null;
   if(!user||!user.id)throw new Error('The server did not return a valid account session.');
   if(mode==='developer'&&!(user.role==='developer'&&user.isDeveloper===true))throw new Error('This account does not have developer access.');
+   if(mode==='guest'&&user.isGuest!==true)throw new Error('The server did not create a guest session.');
   if(mode!=='developer'&&user.role==='developer')throw new Error('Use the Developer tab for developer accounts.');
   authBusy=false;authModalOpen=false;authFeedback='';
   window.cosmiSetAuthUser(user);
