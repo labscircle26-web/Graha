@@ -629,7 +629,7 @@ ${F('web','Website','yoursite.com')}${F('app','App link','https://...')}${F('mai
 const saveLinks=()=>{const g=k=>((($('#lk-'+k))||{}).value||'').trim(),h=k=>g(k).replace(/^@/,''),w=k=>{const v=g(k);return v&&!/^https?:\/\//i.test(v)?'https://'+v:v};U.you.bio=g('bio');U.you.st=g('st');U.you.lk={web:w('web'),app:w('app'),mail:g('mail'),tel:g('tel'),ig:h('ig'),x:h('x'),yt:h('yt')}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const av=id=>`<div class="av" style="background:${U[id].c}" aria-hidden="true">${U[id].n[0]}</div>`;
-const nm=(id,e)=>{const u=U[id],v=u.v||(id==='you'&&S.role==='astrologer'),ai=u.ai?'<span class="ai-badge" aria-label="AI account">AI</span>':'';return `<button class="who profile-open" data-act="viewProfile" data-id="${id}">${esc(u.n)}${ai}${v?ICON:''} <span>@${esc(u.h)}${e||''}</span></button>`};
+const nm=(id,e)=>{const u=U[id],v=u.v||(id==='you'&&S.role==='astrologer'),ai=u.ai?'<span class="ai-badge" aria-label="AI account">AI</span>':'',handle=u.isGuest?u.h:'@'+u.h;return `<button class="who profile-open" data-act="viewProfile" data-id="${id}">${esc(u.n)}${ai}${v?ICON:''} <span>${esc(handle||'')}${e||''}</span></button>`};
 const opts=(l,c)=>l.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
 const NAV=[['home','☉','Home'],['sky','☾','Live sky'],['ask','?','Ask'],['pros','✦','Astrologers'],['me','♄','Profile']];
 const TT={home:'Home',sky:'Live sky',ask:'Ask an astrologer',pros:'Astrologers',me:'Profile',developer:'Developer console'};
@@ -985,7 +985,7 @@ async function loadPublicProfileData(userId,key){
   if(profileResponse.ok){
    const value=await profileResponse.json(),p=value.profile;
    if(p){
-    Object.assign(u,{n:p.displayName||u.n,h:p.handle||u.h,location:p.location||'',bio:p.bio||'',
+    Object.assign(u,{n:p.displayName||u.n,h:p.handle||u.h,isGuest:p.isGuest===true,location:p.location||'',bio:p.bio||'',
      chartPreference:p.chartPreference||'north',t:p.astrologySystem||'',s:p.specialties||'',
      experience:p.experience||'',interests:p.interests||'',st:p.availability||'open',lk:p.links||{}});
     if(key==='you'&&p.accountType)S.role=p.accountType;
@@ -1065,8 +1065,8 @@ function me(){
  const following=isMine?S.fol.size:0,followers=0,postCount=mine.length,verified=!!u.v,title=isAstro?'Astrologer':'Seeker';
  const badges=`<div class="profile-badges"><span class="profile-pill">${title}</span>${u.ai?'<span class="profile-pill ai-profile-pill">AI account</span>':''}${isAstro&&verified?'<span class="profile-pill gold">✦ Verified profile</span>':''}${isAstro&&!verified?'<span class="profile-pill">Verification not reviewed</span>':''}${isAstro&&u.t?'<span class="profile-pill gold">'+esc(u.t)+'</span>':''}</div>`;
  const developerShortcut=isMine&&cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true?'<button class="btn ghost developer-shortcut" data-act="nav" data-id="developer">Open Developer Console</button>':'';
- const roleControl=isMine?`<div class="profile-role-control"><span>Account type</span><div class="seg">${['seeker','astrologer'].map(r=>`<button data-act="role" data-id="${r}" class="${S.role===r?'on':''}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}</div></div>`:'';
- const top=`<section class="profile-cover"><span class="profile-cover-mark">VAANI · YOUR COSMOS</span></section><div class="profile-main"><div class="profile-identity"><div class="profile-avatar-wrap">${av(uid)}</div><div class="profile-actions">${isMine?`<button class="btn ghost" data-act="editProfile">${S.ed?'Close editor':'Edit profile'}</button>`:`<button class="btn ${S.fol.has(uid)?'on':'ghost'}" data-act="fol" data-id="${uid}">${S.fol.has(uid)?'Following':'Follow'}</button>`}</div></div>
+ const roleControl=isMine&&cosmiCanWrite()?`<div class="profile-role-control"><span>Account type</span><div class="seg">${['seeker','astrologer'].map(r=>`<button data-act="role" data-id="${r}" class="${S.role===r?'on':''}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}</div></div>`:'';
+ const top=`<section class="profile-cover"><span class="profile-cover-mark">VAANI · YOUR COSMOS</span></section><div class="profile-main"><div class="profile-identity"><div class="profile-avatar-wrap">${av(uid)}</div><div class="profile-actions">${isMine&&!cosmiGuest()?`<button class="btn ghost" data-act="editProfile">${S.ed?'Close editor':'Edit profile'}</button>`:!isMine&&cosmiCanWrite()?`<button class="btn ${S.fol.has(uid)?'on':'ghost'}" data-act="fol" data-id="${uid}">${S.fol.has(uid)?'Following':'Follow'}</button>`:''}</div></div>
  <h2 class="profile-title">${esc(u.n)}${isAstro&&verified?ICON:''}</h2><div class="profile-handle">@${esc(u.h||'username')}</div>${badges}${profileChartSummary(u)}
  ${u.bio?'<p class="profile-bio">'+esc(u.bio)+'</p>':'<p class="profile-bio hint">'+(isMine?'Add a bio to introduce yourself to the Vaani community.':'No bio added yet.')+'</p>'}
  <div class="profile-meta">${u.location?'<span>⌖ '+esc(u.location)+'</span>':''}${isAstro&&u.s?'<span>✧ '+esc(u.s)+'</span>':''}${isAstro&&u.experience?'<span>◷ '+esc(u.experience)+' years experience</span>':''}${isAstro?stT(u):''}</div>
@@ -1111,7 +1111,7 @@ let cosmiAuthUser=null;
 let authModalOpen=false,authMode='signin',authFeedback='',authBusy=false;
 let developerBots=null,developerBotsLoading=false,developerBotsError='';
 let developerBotStatus=null,developerBotStatusLoading=false,developerBotRunning=false;
-const COSMI_AUTH_ENDPOINTS={signin:'/api/auth/sign-in',signup:'/api/auth/sign-up',developer:'/api/developer/sign-in'};
+const COSMI_AUTH_ENDPOINTS={signin:'/api/auth/sign-in',signup:'/api/auth/sign-up',guest:'/api/auth/guest',developer:'/api/developer/sign-in'};
 function authOverlay(){
  const signup=authMode==='signup',developerMode=authMode==='developer';
  return `<div class="auth-backdrop" id="authBackdrop">
@@ -1138,7 +1138,7 @@ function renderAuthOverlay(){const root=$('#authRoot');if(root)root.innerHTML=au
 window.cosmiSetAuthUser=function(user){
  cosmiAuthUser=user||null;
  if(user){
-  U.you.accountId=user.id;
+  U.you.accountId=user.id;U.you.n=user.displayName||user.name||U.you.n;U.you.isGuest=user.isGuest===true;if(user.isGuest&&user.email)U.you.h=user.email;
   S.isDeveloper=user.role==='developer'&&user.isDeveloper===true;
   if(S.isDeveloper){S.role='seeker';S.view='developer'}
   else if(user.role==='astrologer'||user.accountType==='astrologer')S.role='astrologer';
@@ -1148,11 +1148,13 @@ window.cosmiSetAuthUser=function(user){
   loadPublicProfileData(user.id,'you');
   loadCommunityQuestions();
   loadCommunityFeed();
- }else{delete U.you.accountId;S.pro=false;S.astrologerEntitled=false;S.isDeveloper=false;S.role='seeker';S.trends=[];S.trendsLoaded=false;S.trendsLoading=false;loadCommunityQuestions()}
+ }else{delete U.you.accountId;delete U.you.isGuest;S.pro=false;S.astrologerEntitled=false;S.isDeveloper=false;S.role='seeker';S.trends=[];S.trendsLoaded=false;S.trendsLoading=false;loadCommunityQuestions()}
  if(!cosmiAuthUser&&S.view==='me'&&S.profileUser==='you'){S.view='home';S.profileUser='you';S.ed=false}
  render();
 };
 function cosmiSignedIn(){return !!cosmiAuthUser}
+function cosmiGuest(){return cosmiAuthUser?.isGuest===true}
+function cosmiCanWrite(){return !!cosmiAuthUser&&!cosmiGuest()}
 function render(){const v=S.view;
 const app=document.querySelector('.app'),aside=app?.querySelector(':scope > aside');
 let skyCard=app?.querySelector('.sky');
