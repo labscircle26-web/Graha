@@ -594,13 +594,9 @@ const TAGS=['General Astrology','Vedic','Western','KP Astrology','Transits','Cha
 const ZODIAC_SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const TREND_TERMS=['Rahu','Ketu','Saturn','Jupiter','Mars','Venus','Mercury','Sun','Moon','Retrograde','Eclipse','Nakshatra','Dasha','Yoga','Yogas','Muhurta','Synastry','Lagna','Ascendant'];
 const S={view:'home',tab:'explore',role:'seeker',pro:false,astrologerEntitled:false,isDeveloper:false,profileUser:'you',profileTab:'posts',topPanel:null,composeOpen:false,tag:null,fol:new Set(['meera']),liked:new Set(),rp:new Set(),menu:null,quote:null,fc:false,pin:null,ed:false,draft:'',threadMode:false,threadDrafts:[''],ptags:[],mediaDraft:[],qd:'',qtag:'Career',ad:{},trends:[],trendsLoaded:false,trendsLoading:false,
-posts:[{id:1,a:'meera',t:`Saturn’s long stay in Pisces keeps testing how we build things. In Vedic terms, watch your 10th house and your Saturn dasha before you change jobs.`,g:['Saturn','Career','Vedic'],f:1,l:41,r:6,w:'2h'},
-{id:2,a:'daniel',t:`Synastry tip: don’t stop at Sun signs. Compare Moon to Moon and Venus to Mars first. That’s where day-to-day chemistry shows up.`,g:['Synastry','Moon','Western'],l:67,r:12,w:'5h'},
-{id:3,a:'arjun',t:`Looking for a good window to sign something important this week? Check the Moon’s nakshatra and avoid the hours of Rahu Kalam.`,g:['Muhurta','Moon','Vedic'],f:1,l:23,r:4,w:'9h'},
-{id:4,a:'riya',t:`Mercury has been retrograde in my chart for years and I finally feel like I understand why I overthink everything. Anyone else?`,g:['Mercury'],l:18,r:9,w:'1d'}],
-qs:[{id:1,b:'riya',t:`I’m 29 and keep starting new careers. Does my chart say I’ll settle, or is this just me?`,g:'Career',a:[{b:'meera',t:`Without your birth details I can’t say much. Generally, look at the 10th lord and the dasha running now. Share your date, time, and place and I’ll look.`}]},
-{id:2,b:'riya',t:`Is it true you shouldn’t start anything new during Mercury retrograde?`,g:'Mercury',a:[]}]};
-const $=s=>document.querySelector(s);let tT;const SV=d=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;const IRP=SV('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),IQ=SV('<path d="M14 14a2 2 0 0 0 2-2V8h-2"/><path d="M8 14a2 2 0 0 0 2-2V8H8"/><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),IH=SV('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>');const qt=(id,x)=>{const o=S.posts.find(p=>p.id===id);return o?`<div class="qt">${x?'<button data-act="unquote" aria-label="Remove quote" class="qx">✕</button>':''}${nm(o.a)}<div>${esc(o.t)}</div></div>`:''};const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),1800)};
+posts:[],
+qs:[]};
+const $=s=>document.querySelector(s);let tT;const SV=d=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;const IRP=SV('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),IQ=SV('<path d="M14 14a2 2 0 0 0 2-2V8h-2"/><path d="M8 14a2 2 0 0 0 2-2V8H8"/><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),IH=SV('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>');const qt=(id,x)=>{const o=S.posts.find(p=>String(p.id)===String(id));return o?`<div class="qt">${x?'<button data-act="unquote" aria-label="Remove quote" class="qx">✕</button>':''}${nm(o.a)}<div>${esc(o.t)}</div></div>`:''};const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),1800)};
 const ISTAR=SV('<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>'),IPIN=SV('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>');
 const ok=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'');
 const LB={web:'Website',app:'App',ig:'Instagram',x:'X',yt:'YouTube'},HU={ig:'https://instagram.com/',x:'https://x.com/',yt:'https://youtube.com/@'};
@@ -727,7 +723,7 @@ function createRahuReply(text,authorId,postId){
 }
 
 function post(p){if(p.rp){const o=S.posts.find(x=>x.id===p.rp);return o?`<div class="rpl">${IRP}You reposted</div>`+post(o):''}return `<article class="post${p.f?' fcp':''}">${av(p.a)}<div class="bd">${S.pin===p.id&&p.a==='you'?`<div class="fl">${IPIN}Pinned</div>`:''}${p.f?`<div class="fl">${ISTAR}Forecast</div>`:''}${nm(p.a,' · '+p.w)}${p.threadId?`<div class="thread-indicator">Thread · ${p.threadPart} of ${p.threadTotal}</div>`:''}<div class="txt">${esc(p.t)}</div>${qt(p.q)}${p.images?.length?`<div class="post-gallery"><div class="gallery-track">${p.images.map((src,i)=>`<button class="gallery-image" type="button" data-act="viewImage" data-id="${p.id}" data-index="${i}"><img src="${src}" alt="Post image ${i+1}"></button>`).join('')}</div><div class="gallery-meta"><span>Photos</span><span class="gallery-count">1/${p.images.length}</span></div></div>`:''}<div class="tg">${p.g.map(g=>`<b>${g}</b>`).join('')}</div>
-<div class="acts"><span>${p.r} replies</span><span class="rpw"><button data-act="rpm" data-id="${p.id}" class="${S.rp.has(p.id)?'on2':''}" aria-haspopup="menu" aria-expanded="${S.menu===p.id}" aria-label="Repost or quote">${IRP}<span>${((p.s||0)+(S.rp.has(p.id)?1:0))||''}</span></button>${S.menu===p.id?`<div class="menu" role="menu"><button role="menuitem" data-act="rp" data-id="${p.id}">${IRP}${S.rp.has(p.id)?'Undo repost':'Repost'}</button><button role="menuitem" data-act="quote" data-id="${p.id}">${IQ}Quote</button></div>`:''}</span><button data-act="like" data-id="${p.id}" class="${S.liked.has(p.id)?'on':''}" aria-pressed="${S.liked.has(p.id)}">${IH}<span>${p.l+(S.liked.has(p.id)?1:0)}</span></button>${p.a==='you'&&S.role==='astrologer'&&!p.rp?`<button data-act="pin" data-id="${p.id}" class="${S.pin===p.id?'on2':''}" aria-pressed="${S.pin===p.id}" aria-label="Pin to profile">${IPIN}</button>`:''}</div>${rahuReply(p)}</div></article>`}
+<div class="acts"><span>${p.r} replies</span><span class="rpw"><button data-act="rpm" data-id="${p.id}" class="${S.rp.has(p.id)?'on2':''}" aria-haspopup="menu" aria-expanded="${S.menu===p.id}" aria-label="Repost or quote">${IRP}<span>${p.s||0}</span></button>${S.menu===p.id?`<div class="menu" role="menu"><button role="menuitem" data-act="rp" data-id="${p.id}">${IRP}${S.rp.has(p.id)?'Undo repost':'Repost'}</button><button role="menuitem" data-act="quote" data-id="${p.id}">${IQ}Quote</button></div>`:''}</span><button data-act="like" data-id="${p.id}" class="${S.liked.has(p.id)?'on':''}" aria-pressed="${S.liked.has(p.id)}">${IH}<span>${p.l||0}</span></button>${p.a==='you'&&S.role==='astrologer'&&!p.rp?`<button data-act="pin" data-id="${p.id}" class="${S.pin===p.id?'on2':''}" aria-pressed="${S.pin===p.id}" aria-label="Pin to profile">${IPIN}</button>`:''}</div>${rahuReply(p)}</div></article>`}
 function topicOccurs(source,topic){
  const lower=source.toLowerCase(),needle=String(topic||'').toLowerCase();
  let position=lower.indexOf(needle);
@@ -764,6 +760,49 @@ function trendingPanel(){
  const cards=topics.map((item,index)=>'<button class="trend-topic" data-act="trendingTopic" data-id="'+esc(item.topic)+'"><span class="trend-topic-top"><span class="trend-topic-rank">#'+(index+1)+'</span><span class="trend-topic-signal">'+(index===0?'Most discussed':'Trending')+'</span></span><strong>'+esc(item.topic)+'</strong><small>'+Number(item.postCount||0)+' posts · '+Number(item.questionCount||0)+' questions · '+Number(item.engagementCount||0)+' interactions</small></button>').join('');
  return '<section class="trend-panel"><div class="trend-panel-head"><div><h2>Trending Astrology</h2><p>Topics gaining attention across Graha · last 7 days</p></div><button class="trend-refresh" data-act="refreshTrends">'+(S.trendsLoading?'Updating…':'Refresh')+'</button></div>'+(cards?'<div class="trend-grid">'+cards+'</div>':'<div class="trend-empty">No trend activity yet. Start a discussion and astrology topics will appear here.</div>')+'</section>';
 }
+async function publishPostDraft(){
+ const parts=S.threadMode?S.threadDrafts.map(value=>value.trim()):[S.draft.trim()];
+ if(!parts[0]&&!S.mediaDraft.length){toast('Write something or add a photo');return}
+ if(parts.some(value=>value.length>280)){toast('Each thread post must be 280 characters or less');return}
+ if(S.threadMode&&parts.some(value=>!value)){toast('Complete or remove empty thread posts');return}
+ if(!cosmiSignedIn()){toast('Sign in to publish a post');return}
+ if(S.mediaDraft.reduce((sum,value)=>sum+value.length,0)>850000){toast('Choose smaller images. Combined compressed image size must be under 850 KB.');return}
+ try{
+  const response=await fetch('/api/posts',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({parts,tags:S.ptags,forecast:S.role==='astrologer'&&S.fc,quotePostId:S.quote,images:S.mediaDraft})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Could not publish post.');
+  const created=(result.posts||[]).map(item=>({id:String(item.id),a:'you',t:item.text,g:item.tags||[],
+   l:item.likeCount||0,s:item.repostCount||0,r:0,w:'now',f:item.forecast===true,
+   threadId:item.threadId,threadPart:item.threadPart,threadTotal:item.threadTotal,
+   q:item.quotePostId,images:item.images||[],createdAt:item.createdAt}));
+  S.posts=created.concat(S.posts);
+  if(created.length)trackTrendActivity(extractTrendTopics(parts.join(' '),S.ptags),'post',created[0].id);
+  S.quote=null;S.fc=false;S.draft='';S.threadMode=false;S.threadDrafts=[''];S.mediaDraft=[];S.composeOpen=false;
+  toast(parts.length>1?'Thread published':'Posted');render();
+ }catch(error){toast(error.message||'Could not publish post.')}
+}
+
+async function togglePostEngagement(kind,id){
+ const postItem=S.posts.find(item=>String(item.id)===String(id));
+ if(!postItem)return;
+ try{
+  const response=await fetch('/api/posts/'+encodeURIComponent(id)+'/'+kind,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Could not update this post.');
+  if(kind==='like'){
+   if(result.active)S.liked.add(String(id));else S.liked.delete(String(id));
+   postItem.l=Number(result.count||0);
+   if(result.active)trackTrendActivity(extractTrendTopics(postItem.t,postItem.g),'like',postItem.id);
+  }else{
+   if(result.active)S.rp.add(String(id));else S.rp.delete(String(id));
+   postItem.s=Number(result.count||0);
+   if(result.active)trackTrendActivity(extractTrendTopics(postItem.t,postItem.g),'repost',postItem.id);
+  }
+  render();
+ }catch(error){toast(error.message||'Could not update post.')}
+}
+
 async function loadTrendingTopics(){
  if(S.trendsLoading)return;
  S.trendsLoading=true;
@@ -851,6 +890,7 @@ async function saveProfile(){
  const name=get('name'),handle=get('handle').replace(/^@/,'');
  if(!name){toast('Add your display name');return false}
  if(!/^[a-zA-Z0-9._]{3,30}$/.test(handle)){toast('Username must be 3–30 letters, numbers, dots or underscores');return false}
+ if(!cosmiAuthUser?.id){toast('Sign in to save your profile');return false}
  const u=U.you,isAstro=S.role==='astrologer';
  u.chartPreference=['north','south','western'].includes($('#pf-chartPreference')?.value)?$('#pf-chartPreference').value:'north';
  u.n=name;u.h=handle;u.location=get('location');u.bio=get('bio');
@@ -860,14 +900,21 @@ async function saveProfile(){
  u.sunSign=get('sunSign');u.moonSign=get('moonSign');u.ascendant=get('ascendant');
  u.chartSystem=['Vedic','Western','KP'].includes(get('chartSystem'))?get('chartSystem'):'Vedic';
  u.showAstrology=!!$('#pf-showAstrology')?.checked;
- try{localStorage.setItem('graha-profile',JSON.stringify(u))}catch(e){toast('Profile could not be saved on this device');return false}
- if(!cosmiAuthUser?.id){toast('Sign in to save your astrology profile');return false}
  try{
-  const response=await fetch('/api/profile/astrology',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({sunSign:u.sunSign,moonSign:u.moonSign,ascendant:u.ascendant,chartSystem:u.chartSystem,showAstrology:u.showAstrology})});
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||'Could not save chart profile.');
- }catch(error){toast(error.message||'Could not save chart profile');return false}
- return true;
+  const profileResponse=await fetch('/api/profile',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   displayName:name,handle,accountType:isAstro?'astrologer':'seeker',bio:u.bio,location:u.location,
+   chartPreference:u.chartPreference,astrologySystem:u.t,specialties:u.s,experience:u.experience,
+   interests:u.interests,availability:u.st,links:u.lk
+  })});
+  const profileResult=await profileResponse.json().catch(()=>({}));
+  if(!profileResponse.ok)throw new Error(profileResult.error||'Could not save profile details.');
+  const chartResponse=await fetch('/api/profile/astrology',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({sunSign:u.sunSign,moonSign:u.moonSign,ascendant:u.ascendant,chartSystem:u.chartSystem,showAstrology:u.showAstrology})});
+  const chartResult=await chartResponse.json().catch(()=>({}));
+  if(!chartResponse.ok)throw new Error(chartResult.error||'Could not save astrology details.');
+  try{localStorage.setItem('graha-profile',JSON.stringify(u))}catch(e){}
+  if(cosmiAuthUser){cosmiAuthUser.displayName=name;cosmiAuthUser.name=name;cosmiAuthUser.accountType=isAstro?'astrologer':'seeker'}
+  return true;
+ }catch(error){toast(error.message||'Could not save profile');return false}
 }
 function profileChartSummary(u){
  const values=[u.sunSign,u.moonSign,u.ascendant];
@@ -885,19 +932,49 @@ function profileChartEditor(u){
 }
 async function loadPublicProfileData(userId,key){
  if(!userId)return;
+ const u=U[key];if(!u)return;
  try{
-  const response=await fetch('/api/profile/astrology/'+encodeURIComponent(userId),{credentials:'include',cache:'no-store'}).catch(()=>null);
-  const u=U[key];
-  if(response&&response.ok&&u){
-   const value=await response.json().catch(()=>({}));
-   if(value.profile)Object.assign(u,value.profile);
-   else if(key==='you'){
-    u.sunSign='';u.moonSign='';u.ascendant='';
-    u.chartSystem='Vedic';u.showAstrology=false;
+  const profileResponse=await fetch('/api/profile/'+encodeURIComponent(userId),{credentials:'include',cache:'no-store'});
+  if(profileResponse.ok){
+   const value=await profileResponse.json(),p=value.profile;
+   if(p){
+    Object.assign(u,{n:p.displayName||u.n,h:p.handle||u.h,location:p.location||'',bio:p.bio||'',
+     chartPreference:p.chartPreference||'north',t:p.astrologySystem||'',s:p.specialties||'',
+     experience:p.experience||'',interests:p.interests||'',st:p.availability||'open',lk:p.links||{}});
+    if(key==='you'&&p.accountType)S.role=p.accountType;
    }
   }
+  const response=await fetch('/api/profile/astrology/'+encodeURIComponent(userId),{credentials:'include',cache:'no-store'}).catch(()=>null);
+  if(response&&response.ok){
+   const value=await response.json().catch(()=>({}));
+   if(value.profile)Object.assign(u,value.profile);
+   else if(key==='you'){u.sunSign='';u.moonSign='';u.ascendant='';u.chartSystem='Vedic';u.showAstrology=false}
+  }
   if(S.view==='me'&&S.profileUser===key)render();
- }catch(error){/* Profile enrichment is optional; the main community remains usable. */}
+ }catch(error){/* Profile loading is retried on the next visit. */}
+}
+
+async function loadCommunityFeed(){
+ try{
+  const response=await fetch('/api/posts',{credentials:'include',cache:'no-store'});
+  if(!response.ok)throw new Error('Feed could not be loaded.');
+  const result=await response.json(),loaded=[];
+  S.liked=new Set();S.rp=new Set();
+  (result.posts||[]).forEach(item=>{
+   const authorKey=String(item.authorId)===String(cosmiAuthUser?.id)?'you':'member_'+item.authorId;
+   if(!U[authorKey])U[authorKey]={n:item.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};
+   U[authorKey].accountId=item.authorId;
+   const post={id:String(item.id),a:authorKey,t:item.text,g:Array.isArray(item.tags)?item.tags:[],
+    l:Number(item.likeCount||0),s:Number(item.repostCount||0),r:0,w:'now',f:item.forecast===true,
+    threadId:item.threadId||null,threadPart:item.threadPart||null,threadTotal:item.threadTotal||null,
+    q:item.quotePostId||null,images:Array.isArray(item.images)?item.images:[],createdAt:item.createdAt||''};
+   loaded.push(post);
+   if(item.liked)S.liked.add(post.id);
+   if(item.reposted)S.rp.add(post.id);
+  });
+  S.posts=loaded;
+  if(S.view==='home'||S.view==='me')render();
+ }catch(error){toast(error.message||'Feed could not be loaded.')}
 }
 
 async function loadCommunityQuestions(){
@@ -906,13 +983,12 @@ async function loadCommunityQuestions(){
   if(!response.ok){await loadCommunityAnswers();return}
   const result=await response.json(),loaded=[];
   (result.questions||[]).forEach(question=>{
-   if(S.qs.some(existing=>String(existing.id)===String(question.id)))return;
    const authorKey=String(question.authorId)===String(cosmiAuthUser&&cosmiAuthUser.id)?'you':'member_'+question.authorId;
    if(!U[authorKey])U[authorKey]={n:question.authorName||'Community member',h:'member',t:'',s:'',v:0,c:'#6B5685'};
    U[authorKey].accountId=question.authorId;
    loaded.push({id:question.id,b:authorKey,t:question.text,g:question.category||'General Astrology',a:[]});
   });
-  if(loaded.length)S.qs=loaded.concat(S.qs);
+  S.qs=loaded;
   await loadCommunityAnswers();
  }catch(error){await loadCommunityAnswers()}
 }
@@ -935,7 +1011,7 @@ async function loadCommunityAnswers(){
 }
 function me(){
  const uid=S.profileUser||'you',u=U[uid]||U.you,isMine=uid==='you',isAstro=isMine?S.role==='astrologer':!!u.t&&u.t!=='Seeker';
- const mine=S.posts.filter(p=>p.a===uid).sort((a,b)=>b.id-a.id);
+ const mine=S.posts.filter(p=>p.a===uid).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
  const following=isMine?S.fol.size:0,followers=0,postCount=mine.length,verified=!!u.v,title=isAstro?'Astrologer':'Seeker';
  const badges=`<div class="profile-badges"><span class="profile-pill">${title}</span>${u.ai?'<span class="profile-pill ai-profile-pill">AI account</span>':''}${isAstro&&verified?'<span class="profile-pill gold">✦ Verified profile</span>':''}${isAstro&&!verified?'<span class="profile-pill">Verification not reviewed</span>':''}${isAstro&&u.t?'<span class="profile-pill gold">'+esc(u.t)+'</span>':''}</div>`;
  const developerShortcut=isMine&&cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true?'<button class="btn ghost developer-shortcut" data-act="nav" data-id="developer">Open Developer Console</button>':'';
@@ -1020,6 +1096,7 @@ window.cosmiSetAuthUser=function(user){
   S.astrologerEntitled=!!(user.role==='astrologer'||user.accountType==='astrologer'||user.isAstrologer===true||user.astrologerVerified===true);
   loadPublicProfileData(user.id,'you');
   loadCommunityQuestions();
+  loadCommunityFeed();
  }else{delete U.you.accountId;S.pro=false;S.astrologerEntitled=false;S.isDeveloper=false;S.role='seeker';S.trends=[];S.trendsLoaded=false;S.trendsLoading=false;loadCommunityQuestions()}
  if(!cosmiAuthUser&&S.view==='me'&&S.profileUser==='you'){S.view='home';S.profileUser='you';S.ed=false}
  render();
@@ -1087,10 +1164,9 @@ document.addEventListener('click',e=>{
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b){if(S.menu!=null){S.menu=null;render()}return}const a=b.dataset.act,id=b.dataset.id,m=S.menu;if(a!=='rpm')S.menu=null;
 if(a==='auth'){authModalOpen=true;authMode=id==='developer'?'developer':'signin';authFeedback='';render();return}else if(a==='nav'&&id==='developer'&&!(cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true)){authModalOpen=true;authMode='developer';authFeedback='Sign in with an approved developer account.';render();return}else if(a==='topPanel'){S.topPanel=S.topPanel===id?null:id;render();return}else if(a==='nav'){S.topPanel=null;S.view=id;if(id==='me'){S.profileUser='you';S.profileTab='posts';S.ed=false}}else if(a==='role'){S.role=id;S.profileUser='you';S.profileTab='posts';S.ed=false}else if(a==='viewProfile'){S.profileUser=id;S.profileTab='posts';S.ed=false;S.view='me';if(U[id]?.accountId)loadPublicProfileData(U[id].accountId,id)}else if(a==='profileTab'){S.profileTab=id}else if(a==='editProfile'){S.ed=!S.ed}else if(a==='cancelProfileEdit'){S.ed=false}else if(a==='saveProfile'){saveProfile().then(ok=>{if(ok){S.ed=false;toast('Profile saved');render()}});return}else if(a==='threadMode'){S.threadMode=!S.threadMode;if(S.threadMode)S.threadDrafts=[S.draft||''];else S.draft=S.threadDrafts[0]||''}else if(a==='addThreadPart'){if(S.threadDrafts.length>=25){toast('Threads can have up to 25 posts');return}S.threadDrafts.push('')}else if(a==='tab'){S.tab=id;if(id==='trending')loadTrendingTopics()}else if(a==='tag')S.tag=S.tag===id?null:id;else if(a==='trendingTopic'){S.tag=id;S.tab='explore'}else if(a==='refreshTrends'){loadTrendingTopics();return}
-else if(a==='rpm')S.menu=m===+id?null:+id;else if(a==='rp'){const n=+id;if(S.rp.has(n)){S.rp.delete(n);S.posts=S.posts.filter(x=>x.rp!==n);toast('Repost removed')}else{S.rp.add(n);const original=S.posts.find(x=>x.id===n);S.posts.unshift({id:Date.now(),a:'you',rp:n,g:original?.g||[],l:0,r:0,w:'now'});if(original)trackTrendActivity(extractTrendTopics(original.t,original.g),'repost',original.id);toast('Reposted')}}else if(a==='quote'){S.quote=+id;S.view='home';S.tab='explore';S.composeOpen=true;setTimeout(()=>{syncComposerToVisibleViewport();const d=$('#draft');d&&d.focus()},80)}else if(a==='unquote')S.quote=null;else if(a==='fab'){S.composeOpen=true;S.view='home';S.tab='explore';S.profileUser='you';setTimeout(()=>{syncComposerToVisibleViewport();$('#draft')?.focus({preventScroll:true})},80)}else if(a==='closeComposer'){S.composeOpen=false}else if(a==='pin'){S.pin=S.pin===+id?null:+id;toast(S.pin?'Pinned to your profile':'Unpinned')}else if(a==='edit')S.ed=!S.ed;else if(a==='save'){saveLinks();S.ed=false;toast('Profile saved')}else if(a==='fol')S.fol.has(id)?S.fol.delete(id):S.fol.add(id);
-else if(a==='like'){const original=S.posts.find(x=>x.id===+id);if(S.liked.has(+id))S.liked.delete(+id);else{S.liked.add(+id);if(original)trackTrendActivity(extractTrendTopics(original.t,original.g),'like',original.id)}}
-else if(a==='chooseImages'){$('#postImages')?.click()}else if(a==='removeImage'){S.mediaDraft.splice(+id,1)}else if(a==='viewImage'){const p=S.posts.find(x=>x.id===+id),src=p?.images?.[+b.dataset.index];if(src){const modal=$('#imageViewer');modal.innerHTML='<button class="image-viewer-close" data-act="closeImage">×</button><img src="'+src+'" alt="Expanded post photo">';modal.hidden=false}}else if(a==='closeImage'){$('#imageViewer').hidden=true}else if(a==='post'){const parts=S.threadMode?S.threadDrafts.map(x=>x.trim()):[S.draft.trim()];if(!parts[0]&&!S.mediaDraft.length){toast('Write something or add a photo');return}if(parts.some(x=>x.length>280)){toast('Each thread post must be 280 characters or less');return}if(S.threadMode&&parts.some(x=>!x)){toast('Complete or remove empty thread posts');return}const threadId=parts.length>1?Date.now():null;const created=parts.map((t,i)=>{const id=threadId?threadId+i:Date.now()+i;return {id,a:'you',t,g:[...S.ptags],l:0,r:0,w:'now',q:i===0?S.quote:null,f:S.role==='astrologer'&&S.fc,threadId,threadPart:threadId?i+1:null,threadTotal:threadId?parts.length:null,images:i===0?[...S.mediaDraft]:[],rahu:i===0?createRahuReply(parts.join(' '),'you',id):null}});S.posts.unshift(...created);trackTrendActivity(extractTrendTopics(parts.join(' '),S.ptags),'post',created[0]?.id);S.quote=null;S.fc=false;S.draft='';S.threadMode=false;S.threadDrafts=[''];S.mediaDraft=[];S.composeOpen=false;toast(threadId?'Thread published':'Posted')}
-else if(a==='ask'){const t=S.qd.trim();if(!t)return;if(!cosmiSignedIn()){toast('Sign in to ask a question');return}fetch('/api/community/questions',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,category:S.qtag})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not post question');const question=result.question;S.qs.unshift({id:question.id,b:'you',t:question.text,g:question.category,a:[]});trackTrendActivity(extractTrendTopics(question.text,[question.category]),'question',question.id);S.qd='';toast('Question posted');render()}).catch(error=>toast(error.message||'Could not post question'));return}
+else if(a==='rpm')S.menu=m===id?null:id;else if(a==='rp'){togglePostEngagement('repost',id);return}else if(a==='quote'){S.quote=String(id);S.view='home';S.tab='explore';S.composeOpen=true;setTimeout(()=>{syncComposerToVisibleViewport();const d=$('#draft');d&&d.focus()},80)}else if(a==='unquote')S.quote=null;else if(a==='fab'){S.composeOpen=true;S.view='home';S.tab='explore';S.profileUser='you';setTimeout(()=>{syncComposerToVisibleViewport();$('#draft')?.focus({preventScroll:true})},80)}else if(a==='closeComposer'){S.composeOpen=false}else if(a==='pin'){S.pin=S.pin===id?null:id;toast(S.pin?'Pinned to your profile':'Unpinned')}else if(a==='edit')S.ed=!S.ed;else if(a==='save'){saveLinks();S.ed=false;toast('Profile saved')}else if(a==='fol')S.fol.has(id)?S.fol.delete(id):S.fol.add(id);
+else if(a==='like'){togglePostEngagement('like',id);return}
+else if(a==='chooseImages'){$('#postImages')?.click()}else if(a==='removeImage'){S.mediaDraft.splice(+id,1)}else if(a==='viewImage'){const p=S.posts.find(x=>String(x.id)===String(id)),src=p?.images?.[+b.dataset.index];if(src){const modal=$('#imageViewer');modal.innerHTML='<button class="image-viewer-close" data-act="closeImage">×</button><img src="'+src+'" alt="Expanded post photo">';modal.hidden=false}}else if(a==='closeImage'){$('#imageViewer').hidden=true}else if(a==='post'){publishPostDraft();return}else if(a==='ask'){const t=S.qd.trim();if(!t)return;if(!cosmiSignedIn()){toast('Sign in to ask a question');return}fetch('/api/community/questions',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,category:S.qtag})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not post question');const question=result.question;S.qs.unshift({id:question.id,b:'you',t:question.text,g:question.category,a:[]});trackTrendActivity(extractTrendTopics(question.text,[question.category]),'question',question.id);S.qd='';toast('Question posted');render()}).catch(error=>toast(error.message||'Could not post question'));return}
 else if(a==='ans'){const t=(S.ad[id]||'').trim(),question=S.qs.find(q=>String(q.id)===String(id));if(!t||!question)return;if(!cosmiSignedIn()){toast('Sign in to submit an answer');return}fetch('/api/community/answers',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({questionId:String(id),text:t})}).then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not submit answer');const answer=result.answer;question.a.push({id:answer.id,b:'you',t:answer.text,persisted:true,authorId:answer.authorId});S.ad[id]='';toast('Answer posted');render()}).catch(error=>toast(error.message||'Could not submit answer'));return}
 
 render()});
@@ -1126,7 +1202,28 @@ document.addEventListener('submit',async e=>{
  }
 });
 
-document.addEventListener('change',e=>{if(e.target.id==='postImages'){const files=[...e.target.files||[]],room=5-S.mediaDraft.length;if(files.length>room)toast('You can add up to 5 photos');files.slice(0,Math.max(0,room)).forEach(file=>{if(!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{S.mediaDraft.push(String(reader.result));const y=window.scrollY;render();window.scrollTo(0,y)};reader.readAsDataURL(file)});e.target.value=''}});
+async function compressPostImage(file){
+ const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not read image'));reader.readAsDataURL(file)});
+ const img=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not decode image'));image.src=source});
+ const scale=Math.min(1,1280/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+ const context=canvas.getContext('2d');context.drawImage(img,0,0,canvas.width,canvas.height);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.72));
+ if(!blob)throw new Error('Could not compress image');
+ return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not prepare image'));reader.readAsDataURL(blob)});
+}
+document.addEventListener('change',async e=>{if(e.target.id==='postImages'){
+ const files=[...e.target.files||[]],room=5-S.mediaDraft.length;e.target.value='';
+ if(files.length>room)toast('You can add up to 5 photos');
+ for(const file of files.slice(0,Math.max(0,room))){
+  if(!file.type.startsWith('image/'))continue;
+  try{
+   const data=await compressPostImage(file);
+   if(S.mediaDraft.reduce((sum,value)=>sum+value.length,0)+data.length>850000){toast('Combined compressed images must stay under 850 KB');break}
+   S.mediaDraft.push(data);const y=window.scrollY;render();window.scrollTo(0,y);
+  }catch(error){toast(error.message||'Could not add image')}
+ }
+}});
 document.addEventListener('scroll',e=>{const track=e.target.closest?.('.gallery-track');if(!track)return;const gallery=track.closest('.post-gallery'),n=track.querySelectorAll('.gallery-image').length;if(!n)return;const count=gallery.querySelector('.gallery-count');if(count)count.textContent=(Math.round(track.scrollLeft/Math.max(1,track.clientWidth+8))+1)+'/'+n},{capture:true,passive:true});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='draft'){S.draft=t.value;if(S.threadMode)S.threadDrafts[0]=t.value;const c=$('#charCount');if(c)c.textContent=t.value.length+'/280'}else if(t.dataset.threadIndex!==undefined){S.threadDrafts[+t.dataset.threadIndex]=t.value;const c=t.parentElement.querySelector('.char-count');if(c)c.textContent=t.value.length+'/280'}else if(t.id==='qd')S.qd=t.value;else if(t.dataset.q)S.ad[t.dataset.q]=t.value});
 document.addEventListener('change',e=>{if(e.target.matches('[data-post-tag]')){const tag=e.target.dataset.postTag;if(e.target.checked){if(!S.ptags.includes(tag))S.ptags.push(tag)}else S.ptags=S.ptags.filter(x=>x!==tag);const summary=$('#tagSummary');if(summary)summary.textContent=S.ptags.length?'Tags: '+S.ptags.join(', '):'Tags: None'}if(e.target.id==='fcb')S.fc=e.target.checked;if(e.target.id==='qtag')S.qtag=e.target.value;if(e.target.id==='chartStyle'){chartStyle=e.target.value;drawChart(chartStyle)}if(e.target.matches('[data-rahu-style]')){const p=S.posts.find(x=>x.id===Number(e.target.dataset.postId));if(p?.rahu){p.rahu.style=['north','south','western'].includes(e.target.value)?e.target.value:'north';render()}}});
@@ -1402,6 +1499,7 @@ $('#themeToggle')?.addEventListener('click',()=>setGrahaTheme(document.documentE
 setGrahaTheme(document.documentElement.dataset.theme||'light');
 async function restoreVaaniSession(){try{const response=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!response.ok)return;const result=await response.json();if(result.user?.id)window.cosmiSetAuthUser(result.user)}catch(e){}}
 restoreVaaniSession();
+loadCommunityFeed();
 loadCommunityQuestions();
 loadTrendingTopics();
 render();
