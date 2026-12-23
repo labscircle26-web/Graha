@@ -431,14 +431,17 @@ async function handleApi(request, env) {
     for (let index = 0; index < cleanParts.length; index++) {
       const id = crypto.randomUUID();
       const postImages = index === 0 ? images : [];
-      const rows = await query(sql, [
-        'INSERT INTO graha_posts (id, author_id, body, tags_json, forecast, thread_id, thread_part, thread_total, quote_post_id, images_json, created_at) VALUES (',
-        ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', CURRENT_TIMESTAMP) ' +
+      const statement = sql.prepare(
+        'INSERT INTO graha_posts (id, author_id, body, tags_json, forecast, thread_id, thread_part, thread_total, quote_post_id, images_json, created_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ' +
         'RETURNING id, body, tags_json, forecast, thread_id, thread_part, thread_total, quote_post_id, images_json, created_at'
-      ], id, user.id, cleanParts[index], JSON.stringify(tags), index === 0 && body.forecast === true ? 1 : 0,
-      threadId, threadId ? index + 1 : null, threadId ? cleanParts.length : null,
-      index === 0 ? quotePostId : null, JSON.stringify(postImages));
-      const row = rows[0];
+      );
+      const result = await statement.bind(
+        id, user.id, cleanParts[index], JSON.stringify(tags), index === 0 && body.forecast === true ? 1 : 0,
+        threadId, threadId ? index + 1 : null, threadId ? cleanParts.length : null,
+        index === 0 ? quotePostId : null, JSON.stringify(postImages)
+      ).all();
+      const row = result.results?.[0];
       saved.push({
         id: row.id, text: row.body, tags: JSON.parse(row.tags_json || '[]'),
         forecast: isTrue(row.forecast), threadId: row.thread_id || null,
