@@ -183,18 +183,32 @@ async function authenticate(request, env, sql, developerOnly = false) {
     return json({ error: 'Email or password is incorrect.' }, 401);
   }
 
+  if (developerOnly) {
+    const configuredEmail = String(env.DEVELOPER_LOGIN_EMAIL || '').trim().toLowerCase();
+    const configuredPassword = String(env.DEVELOPER_LOGIN_PASSWORD || '');
+    if (!configuredEmail || !configuredPassword) {
+      return json({ error: 'Developer login variables are not configured on this Worker.' }, 503);
+    }
+    if (email !== configuredEmail || password !== configuredPassword) {
+      return json({ error: 'Email or password is incorrect.' }, 401);
+    }
+  }
+
   const rows = await query(sql, [
     'SELECT id, email, display_name, account_type, role, is_developer, password_hash ' +
     'FROM app_users WHERE lower(email) = ', ' LIMIT 1'
   ], email);
   const user = rows[0];
-  const passwordOk = await verifyPassword(password, user?.password_hash);
-  if (!user || !passwordOk) return json({ error: 'Email or password is incorrect.' }, 401);
+  if (!user) return json({ error: 'Email or password is incorrect.' }, 401);
   if (developerOnly && !(user.role === 'developer' && user.is_developer === true)) {
     return json({ error: 'This account does not have developer access.' }, 403);
   }
-  if (!developerOnly && user.role === 'developer') {
-    return json({ error: 'Use the Developer tab for this account.' }, 403);
+  if (!developerOnly) {
+    const passwordOk = await verifyPassword(password, user.password_hash);
+    if (!passwordOk) return json({ error: 'Email or password is incorrect.' }, 401);
+    if (user.role === 'developer') {
+      return json({ error: 'Use the Developer tab for this account.' }, 403);
+    }
   }
   return createSession(request, sql, user);
 }
