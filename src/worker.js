@@ -125,7 +125,7 @@ async function readJson(request, maxLength = 12000) {
 function isTrue(value) { return value === true || value === 1; }
 function guestHandle(email) {
   const value = String(email || '').trim().toLowerCase();
-  return /^[a-z0-9._-]+@guest\\d{4}$/.test(value) ? value : null;
+  return /^[a-z0-9._-]+@guest\d{4}$/.test(value) ? value : null;
 }
 function isGuestUser(user) { return !!(user && (user.isGuest === true || guestHandle(user.email))); }
 
@@ -799,6 +799,7 @@ async function handleApi(request, env) {
     if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
     const user = await signedInUser(request, sql);
     if (!user) return json({ error: 'Please sign in to update community trends.' }, 401);
+    if (isGuestUser(user)) return json({ error: 'Guest accounts cannot create discussion activity.' }, 403);
     await ensureSocialSchema(sql);
     const body = await readJson(request);
     const topics = Array.isArray(body.topics) ? body.topics.slice(0, 8) : [];
