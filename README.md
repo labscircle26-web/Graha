@@ -51,12 +51,14 @@ The project already contains the `app_users`, `app_sessions`, and `ai_bots` tabl
 
 1. In the Neon dashboard, select project `vaani-platform`, branch `main`, database `vaani`, and copy its pooled connection string.
 2. From the repository root run `npx wrangler secret put DATABASE_URL` and paste the connection string when prompted. Do not add it to `wrangler.toml`, `package.json`, or Git.
-3. Run `npm run deploy`.
-4. Attach the Vaani site's custom domain to this Worker in Cloudflare. The SPA and API must share the same origin because the frontend calls relative `/api/*` routes and the session cookie is same-site.
+3. In Cloudflare Worker settings, add the plain-text variable `DEVELOPER_LOGIN_EMAIL` with value `developer@vaani.app`.
+4. Add `DEVELOPER_LOGIN_PASSWORD` as a **Secret** (not a plain-text variable). For a CLI setup, run `npx wrangler secret put DEVELOPER_LOGIN_PASSWORD` and enter the password when prompted.
+5. Run `npm run deploy`.
+6. Attach the Vaani site's custom domain to this Worker in Cloudflare. The SPA and API must share the same origin because the frontend calls relative `/api/*` routes and the session cookie is same-site.
 
 ## Developer account
 
-The database contains the seeded developer account `developer@vaani.app`. Its password is verified against the PBKDF2 hash stored in `app_users`; no plaintext password is stored in this repository.
+Developer sign-in compares the submitted credentials against the Cloudflare Worker bindings `DEVELOPER_LOGIN_EMAIL` and `DEVELOPER_LOGIN_PASSWORD`. The database must still contain the matching approved developer account (`role = 'developer'`, `is_developer = true`) so the Worker can create its session and protect the developer console. Do not commit the password or put it in `wrangler.toml`.
 
 ## Bot behavior
 
