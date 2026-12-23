@@ -109,11 +109,11 @@ function isSameOrigin(request) {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, maxLength = 12000) {
   const contentLength = Number(request.headers.get('Content-Length') || 0);
-  if (contentLength > 12000) throw new Error('Request is too large.');
+  if (contentLength > maxLength) throw new Error('Request is too large.');
   const text = await request.text();
-  if (text.length > 12000) throw new Error('Request is too large.');
+  if (text.length > maxLength) throw new Error('Request is too large.');
   try {
     return JSON.parse(text || '{}');
   } catch {
@@ -304,6 +304,185 @@ async function handleApi(request, env) {
     return json({ ok: true }, 200, { 'Set-Cookie': clearedSessionCookie() });
   }
 
+  const memberProfileMatch = path.match(/^\/api\/profile\/([^/]+)$/);
+  if (memberProfileMatch && request.method === 'GET') {
+    const targetId = decodeURIComponent(memberProfileMatch[1]);
+    const rows = await query(sql, [
+      'SELECT u.id, u.display_name, u.account_type, p.handle, p.profile_json ' +
+      'FROM app_users u LEFT JOIN graha_member_profiles p ON p.user_id = u.id ' +
+      'WHERE u.id = ', ' LIMIT 1'
+    ], targetId);
+    const row = rows[0];
+    if (!row) return json({ error: 'Profile not found.' }, 404);
+    let profile = {};
+    try { profile = JSON.parse(row.profile_json || '{}'); } catch {}
+    return json({ profile: {
+      userId: row.id,
+      displayName: row.display_name,
+      accountType: row.account_type,
+      handle: row.handle || '',
+      bio: profile.bio || '',
+      location: profile.location || '',
+      chartPreference: profile.chartPreference || 'north',
+      astrologySystem: profile.astrologySystem || '',
+      specialties: profile.specialties || '',
+      experience: profile.experience || '',
+      interests: profile.interests || '',
+      availability: profile.availability || 'open',
+      links: profile.links && typeof profile.links === 'object' ? profile.links : {}
+    } });
+  }
+
+  if (request.method === 'PUT' && path === '/api/profile') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to save your profile.' }, 401);
+    const body = await readJson(request);
+    const displayName = String(body.displayName || '').trim();
+    const handle = String(body.handle || '').trim().replace(/^@/, '');
+    const accountType = body.accountType === 'astrologer' ? 'astrologer' : 'seeker';
+    if (displayName.length < 2 || displayName.length > 48) return json({ error: 'Display name must be 2–48 characters.' }, 400);
+    if (!/^[a-zA-Z0-9._]{3,30}$/.test(handle)) return json({ error: 'Username must be 3–30 letters, numbers, dots or underscores.' }, 400);
+    const duplicate = await query(sql, [
+      'SELECT user_id FROM graha_member_profiles WHERE lower(handle) = lower(', ') AND user_id <> ', ' LIMIT 1'
+    ], handle, user.id);
+    if (duplicate.length) return json({ error: 'That username is already in use.' }, 409);
+    const links = body.links && typeof body.links === 'object' ? body.links : {};
+    const safeLinks = {};
+    for (const key of ['web', 'ig', 'x', 'yt', 'mail', 'tel']) {
+      const value = String(links[key] || '').trim();
+      if (value.length <= 240) safeLinks[key] = value;
+    }
+    const profile = {
+      bio: String(body.bio || '').trim().slice(0, 240),
+      location: String(body.location || '').trim().slice(0, 100),
+      chartPreference: ['north', 'south', 'western'].includes(body.chartPreference) ? body.chartPreference : 'north',
+      astrologySystem: String(body.astrologySystem || '').trim().slice(0, 80),
+      specialties: String(body.specialties || '').trim().slice(0, 240),
+      experience: String(body.experience || '').trim().slice(0, 40),
+      interests: String(body.interests || '').trim().slice(0, 240),
+      availability: body.availability === 'busy' ? 'busy' : 'open',
+      links: safeLinks
+    };
+    await query(sql, [
+      'UPDATE app_users SET display_name = ', ', account_type = ', ' WHERE id = ', ''
+    ], displayName, accountType, user.id);
+    await query(sql, [
+      'INSERT INTO graha_member_profiles (user_id, handle, profile_json, updated_at) VALUES (',
+      ', ', ', ', ', CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET ' +
+      'handle = excluded.handle, profile_json = excluded.profile_json, updated_at = CURRENT_TIMESTAMP'
+    ], user.id, handle, JSON.stringify(profile));
+    return json({ ok: true, profile: { userId: user.id, displayName, accountType, handle, ...profile } });
+  }
+
+  if (request.method === 'GET' && path === '/api/posts') {
+    const viewer = await sessionUser(request, sql);
+    const viewerId = viewer?.id || '';
+    const rows = await query(sql, [
+      'SELECT p.id, p.body, p.tags_json, p.forecast, p.thread_id, p.thread_part, p.thread_total, ' +
+      'p.quote_post_id, p.images_json, p.created_at, u.id AS author_id, u.display_name AS author_name, ' +
+      '(SELECT COUNT(*) FROM graha_post_likes l WHERE l.post_id = p.id) AS like_count, ' +
+      '(SELECT COUNT(*) FROM graha_post_reposts r WHERE r.post_id = p.id) AS repost_count, ' +
+      '(SELECT COUNT(*) FROM graha_post_likes l WHERE l.post_id = p.id AND l.user_id = ', ') AS liked_by_me, ' +
+      '(SELECT COUNT(*) FROM graha_post_reposts r WHERE r.post_id = p.id AND r.user_id = ', ') AS reposted_by_me ' +
+      'FROM graha_posts p JOIN app_users u ON u.id = p.author_id ' +
+      'ORDER BY p.created_at DESC LIMIT 100'
+    ], viewerId, viewerId);
+    return json({ posts: rows.map(row => {
+      let tags = [], images = [];
+      try { tags = JSON.parse(row.tags_json || '[]'); } catch {}
+      try { images = JSON.parse(row.images_json || '[]'); } catch {}
+      return {
+        id: row.id, text: row.body, tags, forecast: isTrue(row.forecast),
+        threadId: row.thread_id || null, threadPart: row.thread_part || null,
+        threadTotal: row.thread_total || null, quotePostId: row.quote_post_id || null,
+        images, authorId: row.author_id, authorName: row.author_name,
+        likeCount: Number(row.like_count || 0), repostCount: Number(row.repost_count || 0),
+        liked: Number(row.liked_by_me || 0) > 0, reposted: Number(row.reposted_by_me || 0) > 0,
+        createdAt: row.created_at
+      };
+    }) });
+  }
+
+  if (request.method === 'POST' && path === '/api/posts') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to publish a post.' }, 401);
+    const body = await readJson(request, 1100000);
+    const parts = Array.isArray(body.parts) ? body.parts : [body.text || ''];
+    if (!parts.length || parts.length > 25) return json({ error: 'A post or thread must contain 1–25 parts.' }, 400);
+    const cleanParts = parts.map(value => String(value || '').trim());
+    if (cleanParts.some(value => !value || value.length > 280)) return json({ error: 'Each post must contain 1–280 characters.' }, 400);
+    const tags = Array.isArray(body.tags) ? [...new Set(body.tags.map(value => String(value || '').trim().replace(/^#/, '').slice(0, 40)).filter(value => /^[A-Za-z0-9 &.'-]{1,40}$/.test(value)))].slice(0, 8) : [];
+    const images = Array.isArray(body.images) ? body.images : [];
+    if (images.length > 5 || images.some(value => typeof value !== 'string' || !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(value))) {
+      return json({ error: 'Post images must be valid compressed JPG, PNG or WebP files (up to five).' }, 400);
+    }
+    if (images.reduce((sum, value) => sum + value.length, 0) > 850000) {
+      return json({ error: 'Please reduce the image size before posting. The combined image limit is 850 KB.' }, 413);
+    }
+    const quotePostId = body.quotePostId ? String(body.quotePostId).slice(0, 80) : null;
+    if (quotePostId) {
+      const quoted = await query(sql, ['SELECT id FROM graha_posts WHERE id = ', ' LIMIT 1'], quotePostId);
+      if (!quoted.length) return json({ error: 'The quoted post is no longer available.' }, 404);
+    }
+    const threadId = cleanParts.length > 1 ? crypto.randomUUID() : null;
+    const saved = [];
+    for (let index = 0; index < cleanParts.length; index++) {
+      const id = crypto.randomUUID();
+      const postImages = index === 0 ? images : [];
+      const rows = await query(sql, [
+        'INSERT INTO graha_posts (id, author_id, body, tags_json, forecast, thread_id, thread_part, thread_total, quote_post_id, images_json, created_at) VALUES (',
+        ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', ', CURRENT_TIMESTAMP) ' +
+        'RETURNING id, body, tags_json, forecast, thread_id, thread_part, thread_total, quote_post_id, images_json, created_at'
+      ], id, user.id, cleanParts[index], JSON.stringify(tags), index === 0 && body.forecast === true ? 1 : 0,
+      threadId, threadId ? index + 1 : null, threadId ? cleanParts.length : null,
+      index === 0 ? quotePostId : null, JSON.stringify(postImages));
+      const row = rows[0];
+      saved.push({
+        id: row.id, text: row.body, tags: JSON.parse(row.tags_json || '[]'),
+        forecast: isTrue(row.forecast), threadId: row.thread_id || null,
+        threadPart: row.thread_part || null, threadTotal: row.thread_total || null,
+        quotePostId: row.quote_post_id || null, images: JSON.parse(row.images_json || '[]'),
+        authorId: user.id, authorName: user.name, likeCount: 0, repostCount: 0,
+        liked: false, reposted: false, createdAt: row.created_at
+      });
+    }
+    return json({ posts: saved }, 201);
+  }
+
+  const postEngagementMatch = path.match(/^\/api\/posts\/([^/]+)\/(like|repost)$/);
+  if (postEngagementMatch && request.method === 'POST') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const user = await signedInUser(request, sql);
+    if (!user) return json({ error: 'Please sign in to interact with posts.' }, 401);
+    const postId = decodeURIComponent(postEngagementMatch[1]);
+    const kind = postEngagementMatch[2];
+    const exists = await query(sql, [
+      kind === 'like'
+        ? 'SELECT post_id FROM graha_post_likes WHERE post_id = '
+        : 'SELECT post_id FROM graha_post_reposts WHERE post_id = ',
+      ' AND user_id = ', ' LIMIT 1'
+    ], postId, user.id);
+    const wasActive = exists.length > 0;
+    if (kind === 'like') {
+      if (wasActive) await query(sql, ['DELETE FROM graha_post_likes WHERE post_id = ', ' AND user_id = ', ''], postId, user.id);
+      else await query(sql, ['INSERT INTO graha_post_likes (post_id, user_id) VALUES (', ', ', ')'], postId, user.id);
+    } else {
+      if (wasActive) await query(sql, ['DELETE FROM graha_post_reposts WHERE post_id = ', ' AND user_id = ', ''], postId, user.id);
+      else await query(sql, ['INSERT INTO graha_post_reposts (post_id, user_id) VALUES (', ', ', ')'], postId, user.id);
+    }
+    const countRows = await query(sql, [
+      kind === 'like'
+        ? 'SELECT COUNT(*) AS total FROM graha_post_likes WHERE post_id = '
+        : 'SELECT COUNT(*) AS total FROM graha_post_reposts WHERE post_id = ', ''
+    ], postId);
+    return json({
+      active: !wasActive,
+      count: Number(countRows[0]?.total || 0),
+      kind
+    });
+  }
 
   const astrologyProfileMatch = path.match(/^\/api\/profile\/astrology\/([^/]+)$/);
   if (astrologyProfileMatch && request.method === 'GET') {
