@@ -240,7 +240,7 @@ async function signUp(request, sql) {
       ', ',
       ', ',
       ', false) RETURNING id, email, display_name, account_type, role, is_developer'
-    ], id, email, displayName, accountType, 'user', false, passwordHash);
+    ], id, email, displayName, accountType, 'user', 0, passwordHash);
     return createSession(request, sql, rows[0]);
   } catch (error) {
     if (String(error?.code || '') === '23505' || /UNIQUE constraint failed/i.test(String(error?.message || error))) return json({ error: 'An account with that email already exists.' }, 409);
@@ -345,7 +345,7 @@ async function handleApi(request, env) {
       ', ', ', ', ', ', ', ', ', ', ') ON CONFLICT (user_id) DO UPDATE SET sun_sign = EXCLUDED.sun_sign, ' +
       'moon_sign = EXCLUDED.moon_sign, ascendant = EXCLUDED.ascendant, ' +
       'chart_system = EXCLUDED.chart_system, show_astrology = EXCLUDED.show_astrology, updated_at = CURRENT_TIMESTAMP'
-    ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology);
+    ], user.id, sunSign, moonSign, ascendant, chartSystem, body.showAstrology ? 1 : 0);
     return json({ ok: true });
   }
 
