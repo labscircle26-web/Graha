@@ -266,7 +266,7 @@ async function signedInUser(request, sql) {
   return user || null;
 }
 
-const BOT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+const BOT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 
 async function generateBotContent(env, bot, task, context, maxChars) {
   if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Workers AI binding AI is not configured.');
