@@ -775,7 +775,7 @@ async function publishPostDraft(){
   const created=(result.posts||[]).map(item=>({id:String(item.id),a:'you',t:item.text,g:item.tags||[],
    l:item.likeCount||0,s:item.repostCount||0,r:0,w:'now',f:item.forecast===true,
    threadId:item.threadId,threadPart:item.threadPart,threadTotal:item.threadTotal,
-   q:item.quotePostId,images:item.images||[],createdAt:item.createdAt}));
+   q:item.quotePostId,images:item.images||[],createdAt:item.createdAt,rahu:createRahuReply(item.text,'you',String(item.id))}));
   S.posts=created.concat(S.posts);
   if(created.length)trackTrendActivity(extractTrendTopics(parts.join(' '),S.ptags),'post',created[0].id);
   S.quote=null;S.fc=false;S.draft='';S.threadMode=false;S.threadDrafts=[''];S.mediaDraft=[];S.composeOpen=false;
@@ -967,7 +967,8 @@ async function loadCommunityFeed(){
    const post={id:String(item.id),a:authorKey,t:item.text,g:Array.isArray(item.tags)?item.tags:[],
     l:Number(item.likeCount||0),s:Number(item.repostCount||0),r:0,w:'now',f:item.forecast===true,
     threadId:item.threadId||null,threadPart:item.threadPart||null,threadTotal:item.threadTotal||null,
-    q:item.quotePostId||null,images:Array.isArray(item.images)?item.images:[],createdAt:item.createdAt||''};
+    q:item.quotePostId||null,images:Array.isArray(item.images)?item.images:[],createdAt:item.createdAt||'',
+    rahu:createRahuReply(item.text,authorKey,String(item.id))};
    loaded.push(post);
    if(item.liked)S.liked.add(post.id);
    if(item.reposted)S.rp.add(post.id);
@@ -1226,7 +1227,7 @@ document.addEventListener('change',async e=>{if(e.target.id==='postImages'){
 }});
 document.addEventListener('scroll',e=>{const track=e.target.closest?.('.gallery-track');if(!track)return;const gallery=track.closest('.post-gallery'),n=track.querySelectorAll('.gallery-image').length;if(!n)return;const count=gallery.querySelector('.gallery-count');if(count)count.textContent=(Math.round(track.scrollLeft/Math.max(1,track.clientWidth+8))+1)+'/'+n},{capture:true,passive:true});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='draft'){S.draft=t.value;if(S.threadMode)S.threadDrafts[0]=t.value;const c=$('#charCount');if(c)c.textContent=t.value.length+'/280'}else if(t.dataset.threadIndex!==undefined){S.threadDrafts[+t.dataset.threadIndex]=t.value;const c=t.parentElement.querySelector('.char-count');if(c)c.textContent=t.value.length+'/280'}else if(t.id==='qd')S.qd=t.value;else if(t.dataset.q)S.ad[t.dataset.q]=t.value});
-document.addEventListener('change',e=>{if(e.target.matches('[data-post-tag]')){const tag=e.target.dataset.postTag;if(e.target.checked){if(!S.ptags.includes(tag))S.ptags.push(tag)}else S.ptags=S.ptags.filter(x=>x!==tag);const summary=$('#tagSummary');if(summary)summary.textContent=S.ptags.length?'Tags: '+S.ptags.join(', '):'Tags: None'}if(e.target.id==='fcb')S.fc=e.target.checked;if(e.target.id==='qtag')S.qtag=e.target.value;if(e.target.id==='chartStyle'){chartStyle=e.target.value;drawChart(chartStyle)}if(e.target.matches('[data-rahu-style]')){const p=S.posts.find(x=>x.id===Number(e.target.dataset.postId));if(p?.rahu){p.rahu.style=['north','south','western'].includes(e.target.value)?e.target.value:'north';render()}}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-post-tag]')){const tag=e.target.dataset.postTag;if(e.target.checked){if(!S.ptags.includes(tag))S.ptags.push(tag)}else S.ptags=S.ptags.filter(x=>x!==tag);const summary=$('#tagSummary');if(summary)summary.textContent=S.ptags.length?'Tags: '+S.ptags.join(', '):'Tags: None'}if(e.target.id==='fcb')S.fc=e.target.checked;if(e.target.id==='qtag')S.qtag=e.target.value;if(e.target.id==='chartStyle'){chartStyle=e.target.value;drawChart(chartStyle)}if(e.target.matches('[data-rahu-style]')){const p=S.posts.find(x=>String(x.id)===String(e.target.dataset.postId));if(p?.rahu){p.rahu.style=['north','south','western'].includes(e.target.value)?e.target.value:'north';render()}}});
 
 
 // LIVE_SIDEREAL_ENGINE_V1
