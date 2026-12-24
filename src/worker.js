@@ -3,6 +3,9 @@ const GUEST_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PBKDF2_ITERATIONS = 310000;
 const COOKIE_NAME = 'vaani_session';
 const encoder = new TextEncoder();
+let firebaseSigningKeys = null;
+let firebaseSigningKeysExpiresAt = 0;
+let firebaseSigningKeysPromise = null;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -183,6 +186,233 @@ async function createSession(request, sql, user) {
   ], tokenHash, user.id, expiresAt);
   await query(sql, ['UPDATE app_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ', ''], user.id);
   return json({ ok: true, user: sessionUser }, 200, { 'Set-Cookie': sessionCookie(token, maxAge) });
+}
+
+async function getFirebaseConfig(sql) {
+  const rows = await query(sql, [
+    'SELECT api_key, auth_domain, project_id, app_id, measurement_id, updated_at ' +
+    'FROM firebase_config WHERE id = 1 LIMIT 1'
+  ]);
+  return rows[0] || null;
+}
+
+function publicFirebaseConfig(row) {
+  if (!row) return null;
+  return {
+    apiKey: row.api_key,
+    authDomain: row.auth_domain,
+    projectId: row.project_id,
+    appId: row.app_id,
+    measurementId: row.measurement_id || ''
+  };
+}
+
+function decodeJwtSegment(segment) {
+  const normalized = String(segment || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function loadFirebaseSigningKeys(force = false) {
+  if (!force && firebaseSigningKeys && Date.now() < firebaseSigningKeysExpiresAt) {
+    return firebaseSigningKeys;
+  }
+  if (!force && firebaseSigningKeysPromise) return firebaseSigningKeysPromise;
+  firebaseSigningKeysPromise = (async () => {
+    const response = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com', {
+      headers: { 'Accept': 'application/json' },
+      cf: { cacheTtl: 3600, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error('Firebase signing keys could not be retrieved.');
+    const result = await response.json();
+    if (!Array.isArray(result.keys) || !result.keys.length) throw new Error('Firebase signing keys response was invalid.');
+    const cacheHeader = response.headers.get('Cache-Control') || '';
+    const maxAge = Number((cacheHeader.match(/max-age=(\d+)/i) || [])[1] || 3600);
+    firebaseSigningKeys = result.keys;
+    firebaseSigningKeysExpiresAt = Date.now() + Math.max(300, Math.min(maxAge, 86400)) * 1000;
+    return firebaseSigningKeys;
+  })();
+  try {
+    return await firebaseSigningKeysPromise;
+  } finally {
+    firebaseSigningKeysPromise = null;
+  }
+}
+
+async function verifyFirebaseIdToken(idToken, projectId) {
+  if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 12000) {
+    throw new Error('Firebase did not return a valid ID token.');
+  }
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Firebase ID token format is invalid.');
+  let header, claims;
+  try {
+    header = decodeJwtSegment(parts[0]);
+    claims = decodeJwtSegment(parts[1]);
+  } catch {
+    throw new Error('Firebase ID token could not be decoded.');
+  }
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string') {
+    throw new Error('Firebase ID token signing method is not supported.');
+  }
+  if (claims.aud !== projectId || claims.iss !== 'https://securetoken.google.com/' + projectId) {
+    throw new Error('Firebase ID token belongs to a different project.');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 128 ||
+      !Number.isFinite(claims.exp) || claims.exp <= now ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 60 ||
+      !Number.isFinite(claims.auth_time) || claims.auth_time > now + 60) {
+    throw new Error('Firebase ID token has expired or contains invalid time claims.');
+  }
+  if (claims.email_verified !== true) {
+    throw new Error('Verify your email address before signing in to Vaani.');
+  }
+  const provider = claims.firebase?.sign_in_provider;
+  if (!['password', 'google.com'].includes(provider)) {
+    throw new Error('This Firebase sign-in provider is not enabled for Vaani.');
+  }
+
+  let keys = await loadFirebaseSigningKeys();
+  let jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && key.use !== 'enc');
+  if (!jwk) {
+    keys = await loadFirebaseSigningKeys(true);
+    jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && key.use !== 'enc');
+  }
+  if (!jwk) throw new Error('Firebase signing key was not recognized.');
+
+  const publicKey = await crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+  const signatureText = parts[2].replace(/-/g, '+').replace(/_/g, '/');
+  const signaturePadded = signatureText + '='.repeat((4 - signatureText.length % 4) % 4);
+  const signatureBinary = atob(signaturePadded);
+  const signature = Uint8Array.from(signatureBinary, character => character.charCodeAt(0));
+  const signedBytes = encoder.encode(parts[0] + '.' + parts[1]);
+  const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, signature, signedBytes);
+  if (!valid) throw new Error('Firebase ID token signature is invalid.');
+
+  const email = String(claims.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    throw new Error('The verified Firebase account does not contain a valid email address.');
+  }
+  return { ...claims, email, provider };
+}
+
+async function createFirebaseSession(request, sql) {
+  if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+  const body = await readJson(request, 16000);
+  const config = await getFirebaseConfig(sql);
+  if (!config) return json({ error: 'Firebase is not configured yet. Add the Web App settings in Developer → Firebase Authentication.' }, 503);
+
+  const claims = await verifyFirebaseIdToken(String(body.idToken || ''), config.project_id);
+  const accountType = body.accountType === 'astrologer' ? 'astrologer' : 'seeker';
+  const requestedName = String(body.displayName || claims.name || claims.email.split('@')[0]).trim().replace(/\s+/g, ' ').slice(0, 48);
+  if (requestedName.length < 2) return json({ error: 'Your display name must contain at least 2 characters.' }, 400);
+
+  let rows = await query(sql, [
+    'SELECT id, email, display_name, account_type, role, is_developer, firebase_uid ' +
+    'FROM app_users WHERE firebase_uid = ', ' LIMIT 1'
+  ], claims.sub);
+  let user = rows[0] || null;
+
+  if (!user) {
+    rows = await query(sql, [
+      'SELECT id, email, display_name, account_type, role, is_developer, firebase_uid ' +
+      'FROM app_users WHERE lower(email) = ', ' LIMIT 1'
+    ], claims.email);
+    user = rows[0] || null;
+  }
+
+  if (user) {
+    if (user.role === 'developer') return json({ error: 'Developer accounts must use the separate Developer sign-in.' }, 403);
+    if (user.firebase_uid && user.firebase_uid !== claims.sub) {
+      return json({ error: 'This email is already linked to a different Firebase identity. Contact support.' }, 409);
+    }
+    if (!user.firebase_uid) {
+      await query(sql, [
+        'UPDATE app_users SET firebase_uid = ', ', auth_provider = ', ', email_verified = 1 ' +
+        'WHERE id = ', ' AND firebase_uid IS NULL'
+      ], claims.sub, claims.provider, user.id);
+    }
+  } else {
+    const id = crypto.randomUUID();
+    try {
+      await query(sql, [
+        'INSERT INTO app_users (id, email, display_name, account_type, role, is_developer, password_hash, email_verified, firebase_uid, auth_provider) ' +
+        'VALUES (', ', ', ', ', ', ', ', ', ', ', ', ', ', 1, ', ', ', 'firebase-managed')'
+      ], id, claims.email, requestedName, accountType, 'user', 0, 'firebase-managed', claims.sub, claims.provider);
+    } catch (error) {
+      const duplicate = await query(sql, [
+        'SELECT id, email, display_name, account_type, role, is_developer, firebase_uid ' +
+        'FROM app_users WHERE lower(email) = ', ' LIMIT 1'
+      ], claims.email);
+      if (!duplicate[0]) throw error;
+      if (duplicate[0].firebase_uid && duplicate[0].firebase_uid !== claims.sub) {
+        return json({ error: 'This email is already linked to a different Firebase identity.' }, 409);
+      }
+      user = duplicate[0];
+      if (!user.firebase_uid) {
+        await query(sql, [
+          'UPDATE app_users SET firebase_uid = ', ', auth_provider = ', ', email_verified = 1 WHERE id = ', ''
+        ], claims.sub, claims.provider, user.id);
+      }
+    }
+  }
+
+  rows = await query(sql, [
+    'SELECT id, email, display_name, account_type, role, is_developer ' +
+    'FROM app_users WHERE firebase_uid = ', ' LIMIT 1'
+  ], claims.sub);
+  user = rows[0];
+  if (!user || user.role === 'developer') return json({ error: 'The Firebase identity could not be linked to a Vaani account.' }, 403);
+  return createSession(request, sql, user);
+}
+
+async function testFirebaseProvider(config, request, providerId) {
+  const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=' + encodeURIComponent(config.api_key);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ providerId, continueUri: new URL(request.url).origin })
+  });
+  const payload = await response.json().catch(() => ({}));
+  const message = String(payload.error?.message || '');
+  if (response.ok) return { enabled: true, detail: providerId + ' provider is enabled.' };
+  if (/OPERATION_NOT_ALLOWED|FEDERATED_USER_ID_ALREADY_LINKED|MISSING_OR_INVALID_NONCE/i.test(message)) {
+    return { enabled: false, detail: providerId + ' provider is not enabled or needs additional provider setup.' };
+  }
+  if (/API_KEY_INVALID|API_KEY_SERVICE_BLOCKED|PROJECT_NOT_FOUND|INVALID_PROJECT_ID/i.test(message)) {
+    throw new Error('Firebase rejected the API key or project configuration: ' + message);
+  }
+  return { enabled: false, detail: message || 'Provider status could not be confirmed.' };
+}
+
+async function testFirebaseConnection(request, sql) {
+  const config = await getFirebaseConfig(sql);
+  if (!config) return json({ ok: false, error: 'Save Firebase Web App settings first.' }, 400);
+  try {
+    const [emailPassword, google] = await Promise.all([
+      testFirebaseProvider(config, request, 'password'),
+      testFirebaseProvider(config, request, 'google.com')
+    ]);
+    const ok = emailPassword.enabled || google.enabled;
+    return json({
+      ok,
+      projectId: config.project_id,
+      apiKeyValid: true,
+      providers: { emailPassword, google },
+      message: ok ? 'Firebase Auth is reachable. Review the provider states below.' : 'Firebase API key works, but neither requested sign-in provider is enabled.'
+    });
+  } catch (error) {
+    return json({ ok: false, apiKeyValid: false, error: error.message || 'Firebase connection test failed.' }, 502);
+  }
 }
 
 async function authenticate(request, env, sql, developerOnly = false) {
@@ -418,6 +648,52 @@ async function handleApi(request, env) {
   }
   if (request.method === 'POST' && path === '/api/auth/sign-up') {
     return signUp(request, sql);
+  }
+  if (request.method === 'POST' && path === '/api/auth/firebase/session') {
+    return createFirebaseSession(request, sql);
+  }
+  if (request.method === 'GET' && path === '/api/firebase/config') {
+    const config = await getFirebaseConfig(sql);
+    return json({ available: !!config, config: publicFirebaseConfig(config) });
+  }
+  if (request.method === 'GET' && path === '/api/developer/firebase/config') {
+    const access = await requireDeveloper(request, sql);
+    if (access.response) return access.response;
+    const config = await getFirebaseConfig(sql);
+    return json({ configured: !!config, config: publicFirebaseConfig(config), updatedAt: config?.updated_at || null });
+  }
+  if (request.method === 'PUT' && path === '/api/developer/firebase/config') {
+    if (!isSameOrigin(request)) return json({ error: 'Request origin could not be verified.' }, 403);
+    const access = await requireDeveloper(request, sql);
+    if (access.response) return access.response;
+    const body = await readJson(request, 8000);
+    const apiKey = String(body.apiKey || '').trim();
+    const projectId = String(body.projectId || '').trim().toLowerCase();
+    const authDomain = String(body.authDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    const appId = String(body.appId || '').trim();
+    const measurementId = String(body.measurementId || '').trim();
+    if (!/^[A-Za-z0-9_-]{20,80}$/.test(apiKey)) return json({ error: 'Enter a valid Firebase Web API key.' }, 400);
+    if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(projectId)) return json({ error: 'Enter a valid Firebase project ID.' }, 400);
+    if (!/^(?=.{3,253}$)[a-zA-Z0-9.-]+$/.test(authDomain) || authDomain.startsWith('.') || authDomain.endsWith('.')) {
+      return json({ error: 'Enter a valid Firebase Auth domain, for example your-project.firebaseapp.com.' }, 400);
+    }
+    if (appId.length < 8 || appId.length > 180 || !/^[A-Za-z0-9:._-]+$/.test(appId)) return json({ error: 'Enter the Firebase Web App ID.' }, 400);
+    if (measurementId && !/^G-[A-Z0-9]+$/.test(measurementId)) return json({ error: 'Measurement ID must look like G-XXXXXXXXXX.' }, 400);
+    await query(sql, [
+      'INSERT INTO firebase_config (id, api_key, auth_domain, project_id, app_id, measurement_id, updated_by, updated_at) ' +
+      'VALUES (1, ', ', ', ', ', ', ', ', ', CURRENT_TIMESTAMP) ' +
+      'ON CONFLICT(id) DO UPDATE SET api_key = excluded.api_key, auth_domain = excluded.auth_domain, ' +
+      'project_id = excluded.project_id, app_id = excluded.app_id, measurement_id = excluded.measurement_id, ' +
+      'updated_by = excluded.updated_by, updated_at = CURRENT_TIMESTAMP'
+    ], apiKey, authDomain, projectId, appId, measurementId, access.user.id);
+    return json({ ok: true, configured: true, config: publicFirebaseConfig({
+      api_key: apiKey, auth_domain: authDomain, project_id: projectId, app_id: appId, measurement_id: measurementId
+    }) });
+  }
+  if (request.method === 'GET' && path === '/api/developer/firebase/test') {
+    const access = await requireDeveloper(request, sql);
+    if (access.response) return access.response;
+    return testFirebaseConnection(request, sql);
   }
   if (request.method === 'POST' && path === '/api/auth/guest') {
     return createGuestSession(request, sql);
