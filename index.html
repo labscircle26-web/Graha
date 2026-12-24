@@ -1268,7 +1268,11 @@ const FIREBASE_MODULE_BASE='https://www.gstatic.com/firebasejs/'+FIREBASE_WEB_SD
 async function getFirebaseClient(){
  const configResponse=await fetch('/api/firebase/config',{credentials:'same-origin',cache:'no-store'});
  const configResult=await configResponse.json().catch(()=>({}));
- if(!configResponse.ok)throw new Error(configResult.error||'Could not load Firebase configuration.');
+ if(!configResponse.ok){
+  const error=new Error(configResult.error||'Could not load Firebase configuration.');
+  if([404,500,503].includes(configResponse.status))error.code='firebase/not-configured';
+  throw error;
+ }
  if(!configResult.available||!configResult.config){
   const error=new Error('Firebase is not configured yet. A developer must add the Firebase Web App settings in the Developer section.');
   error.code='firebase/not-configured';throw error;
@@ -1334,6 +1338,7 @@ async function firebaseEmailSignup(payload){
  const credential=await authSdk.createUserWithEmailAndPassword(client.auth,payload.email,payload.password);
  if(payload.name)await authSdk.updateProfile(credential.user,{displayName:payload.name});
  await authSdk.sendEmailVerification(credential.user,{url:window.location.origin+window.location.pathname,handleCodeInApp:false});
+ try{localStorage.setItem('graha-firebase-account-type:'+payload.email.toLowerCase(),payload.accountType==='astrologer'?'astrologer':'seeker')}catch(e){}
  await authSdk.signOut(client.auth);
  authMode='signin';authBusy=false;
  authFeedback='Verification email sent to '+payload.email+'. Verify the address, then return here to sign in.';
@@ -1347,7 +1352,9 @@ async function firebaseEmailSignin(payload){
   await client.authSdk.signOut(client.auth);
   throw new Error('Verify your email first. We sent a fresh verification link to '+payload.email+'.');
  }
- await syncFirebaseIdentity(credential.user,'seeker',credential.user.displayName||'');
+ let accountType='seeker';
+ try{accountType=localStorage.getItem('graha-firebase-account-type:'+payload.email.toLowerCase())==='astrologer'?'astrologer':'seeker'}catch(e){}
+ await syncFirebaseIdentity(credential.user,accountType,credential.user.displayName||'');
 }
 async function legacyPasswordSignin(payload){
  const response=await fetch('/api/auth/sign-in',{
@@ -1363,27 +1370,27 @@ async function startFirebaseGoogleSignin(mode){
  const client=await getFirebaseClient(),authSdk=client.authSdk;
  const provider=new authSdk.GoogleAuthProvider();
  provider.setCustomParameters({prompt:'select_account'});
+ const selectedAccountType=mode==='signup'&&document.querySelector('#authForm [name="accountType"]')?.value==='astrologer'?'astrologer':'seeker';
  const mobile=window.matchMedia?.('(max-width: 700px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
  if(mobile){
-  try{sessionStorage.setItem('graha-firebase-redirect-mode',mode)}catch(e){}
+  try{sessionStorage.setItem('graha-firebase-redirect-mode',mode);sessionStorage.setItem('graha-firebase-redirect-account-type',selectedAccountType)}catch(e){}
   await authSdk.signInWithRedirect(client.auth,provider);
   return;
  }
  try{
   const result=await authSdk.signInWithPopup(client.auth,provider);
-  const accountType=mode==='signup'&&document.querySelector('#authForm [name="accountType"]')?.value==='astrologer'?'astrologer':'seeker';
-  await syncFirebaseIdentity(result.user,accountType,result.user.displayName||'');
+  await syncFirebaseIdentity(result.user,selectedAccountType,result.user.displayName||'');
  }catch(error){
   if(error?.code==='auth/popup-blocked'){
-   try{sessionStorage.setItem('graha-firebase-redirect-mode',mode)}catch(e){}
+   try{sessionStorage.setItem('graha-firebase-redirect-mode',mode);sessionStorage.setItem('graha-firebase-redirect-account-type',selectedAccountType)}catch(e){}
    await authSdk.signInWithRedirect(client.auth,provider);return;
   }
   throw error;
  }
 }
 async function resumeFirebaseAuth(){
- let redirectMode='';
- try{redirectMode=sessionStorage.getItem('graha-firebase-redirect-mode')||''}catch(e){}
+ let redirectMode='',redirectAccountType='seeker';
+ try{redirectMode=sessionStorage.getItem('graha-firebase-redirect-mode')||'';redirectAccountType=sessionStorage.getItem('graha-firebase-redirect-account-type')==='astrologer'?'astrologer':'seeker'}catch(e){}
  try{
   const client=await getFirebaseClient();
   const redirect=await client.authSdk.getRedirectResult(client.auth);
@@ -1391,10 +1398,10 @@ async function resumeFirebaseAuth(){
   const sessionResult=await sessionResponse.json().catch(()=>({}));
   const user=redirect?.user||(!sessionResult.user?.id?client.auth.currentUser:null);
   if(user?.emailVerified){
-   if(redirectMode)try{sessionStorage.removeItem('graha-firebase-redirect-mode')}catch(e){}
-   await syncFirebaseIdentity(user,'seeker',user.displayName||'');
+   if(redirectMode)try{sessionStorage.removeItem('graha-firebase-redirect-mode');sessionStorage.removeItem('graha-firebase-redirect-account-type')}catch(e){}
+   await syncFirebaseIdentity(user,redirectAccountType,user.displayName||'');
   }else if(redirectMode){
-   try{sessionStorage.removeItem('graha-firebase-redirect-mode')}catch(e){}
+   try{sessionStorage.removeItem('graha-firebase-redirect-mode');sessionStorage.removeItem('graha-firebase-redirect-account-type')}catch(e){}
    throw new Error('Google sign-in did not return a verified account. Try again.');
   }
  }catch(error){
@@ -1551,7 +1558,7 @@ document.addEventListener('submit',async e=>{
     await firebaseEmailSignin(payload);
     return;
    }catch(firebaseError){
-    const fallbackCodes=['firebase/not-configured','auth/user-not-found','auth/invalid-credential','auth/operation-not-allowed','auth/configuration-not-found'];
+    const fallbackCodes=['firebase/not-configured','auth/user-not-found','auth/operation-not-allowed','auth/configuration-not-found'];
     if(!fallbackCodes.includes(String(firebaseError?.code||'')))throw firebaseError;
     await legacyPasswordSignin(payload);
     return;
