@@ -215,6 +215,10 @@ select option{background:var(--surface);color:var(--ink)}
 .sky .sky-note{font:500 11px var(--ui);color:var(--muted);margin:3px 0 0}
 @media(max-width:700px){select{min-height:40px;padding-top:7px;padding-bottom:7px}}
 
+/* Precise device-location shortcut for the chart's local ascendant */
+.city-picker #citySearch{padding-right:42px}
+.location-use{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--accent);font:700 20px var(--ui);cursor:pointer}
+.location-use:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 /* Worldwide location selector */
 .sky-controls{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px}.city-picker{position:relative;flex:1 1 auto;min-width:0;max-width:none;margin:0}
 #citySearch{display:block;width:100%;min-width:0;min-height:36px;padding:7px 13px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:999px;background:var(--bg);color:var(--ink);font:500 13px var(--ui)}
@@ -571,6 +575,7 @@ select option{background:var(--surface);color:var(--ink)}
 .bot-activity-row strong{color:var(--ink)}.bot-activity-row span{color:var(--accent)}.bot-activity-row time{margin-left:auto;color:var(--muted);font-size:10px}
 @media(max-width:700px){.bot-activity-row{flex-wrap:wrap}.bot-activity-row time{width:100%;margin-left:0}}
 
+.post-time{display:inline-block;margin-left:5px;color:var(--muted);font:500 11px var(--ui);white-space:nowrap;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -579,7 +584,7 @@ select option{background:var(--surface);color:var(--ink)}
 <div id="toast" role="status" aria-live="polite"></div><div id="imageViewer" class="image-viewer" hidden></div><button id="fab" data-act="fab" aria-label="New post" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><nav id="desktopNav" class="desktop-nav" aria-label="Desktop navigation"></nav><nav id="mobileNav" class="mobile-nav" aria-label="Mobile navigation"></nav>
 <main><div class="top"><h1 id="ttl"></h1><div class="top-actions"><button class="top-icon" type="button" data-act="topPanel" data-id="notifications" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></button><button class="top-icon" type="button" data-act="topPanel" data-id="messages" aria-label="Direct messages" title="Direct messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg></button><div class="seg" id="role" aria-label="Preview as"></div><div id="topPopover" class="top-popover" hidden><strong id="topPopoverTitle"></strong><p id="topPopoverText"></p></div></div></div><div id="view"></div></main>
 <aside>
-<div class="sky"><div class="skyhead"><h2>Today’s sky</h2><button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme">☼ Light</button></div><div class="sky-controls"><div class="city-picker"><input id="citySearch" type="search" placeholder="Search city worldwide…" aria-label="Search city worldwide" autocomplete="off"><div id="cityResults" class="city-results" role="listbox" hidden></div></div><select id="chartStyle" aria-label="Chart style"><option value="north" selected>North Indian</option><option value="south">South Indian</option><option value="western">Western</option></select></div>
+<div class="sky"><div class="skyhead"><h2>Today’s sky</h2><button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme">☼ Light</button></div><div class="sky-controls"><div class="city-picker"><input id="citySearch" type="search" placeholder="Search city worldwide…" aria-label="Search city worldwide" autocomplete="off"><button type="button" id="useMyLocation" class="location-use" title="Use device location" aria-label="Use device location">⌖</button><div id="cityResults" class="city-results" role="listbox" hidden></div></div><select id="chartStyle" aria-label="Chart style"><option value="north" selected>North Indian</option><option value="south">South Indian</option><option value="western">Western</option></select></div>
 <svg id="wheel" viewBox="0 0 240 240" role="img" aria-label="Live sidereal planetary chart"></svg>
 <div id="westernAspects" class="western-aspects" hidden></div>
 <ul id="planetPositions" aria-live="polite"></ul>
@@ -589,6 +594,7 @@ select option{background:var(--surface);color:var(--ink)}
 <div id="skyMethodNote" class="sky-note">Approximate sidereal positions · refreshed every 30 seconds. Ascendant uses selected city coordinates.</div></div>
 </aside>
 </div>
+<script src="/assets/astronomy.browser.min.js"></script>
 <script>
 const ICON=`<svg class="ver" width="16" height="16" viewBox="0 0 16 16" aria-label="Verified astrologer"><circle cx="8" cy="8" r="8" fill="#E8A317"/><path d="M4.5 8.3l2.2 2.2 4.6-4.8" stroke="#2A1B3D" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const U={meera:{n:'Meera Iyer',h:'meera.jyotish',t:'Vedic',s:'Career, dashas, remedies',v:1,c:'#7A3E9D',st:'open',bio:'Jyotish practitioner for 12 years. I write about dashas and career timing.',lk:{web:'https://example.com/meera',mail:'meera@example.com',tel:'+91 00000 00000',ig:'meera.jyotish',yt:'meerajyotish'}},
@@ -757,7 +763,37 @@ function commentsPanel(p){
   const composer=cosmiCanWrite()?'<div class="comment-compose"><input id="comment-input-'+esc(key)+'" type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="button" class="btn" data-act="sendComment" data-id="'+esc(key)+'">Reply</button></div>':cosmiGuest()?'<p class="guest-inline-note">Guest accounts can read comments but cannot write them.</p>':'<button type="button" class="btn ghost" data-act="auth" data-id="signin">Sign in to comment</button>';
   return '<section class="post-comments">'+(rows||'<div class="comment-empty">No comments yet.</div>')+composer+'</section>';
 }
-function post(p){if(p.rp){const o=S.posts.find(x=>x.id===p.rp);return o?`<div class="rpl">${IRP}You reposted</div>`+post(o):''}return `<article class="post${p.f?' fcp':''}">${av(p.a)}<div class="bd">${S.pin===p.id&&p.a==='you'?`<div class="fl">${IPIN}Pinned</div>`:''}${p.f?`<div class="fl">${ISTAR}Forecast</div>`:''}${nm(p.a,' · '+p.w)}${p.threadId?`<div class="thread-indicator">Thread · ${p.threadPart} of ${p.threadTotal}</div>`:''}<div class="txt">${esc(p.t)}</div>${qt(p.q)}${p.images?.length?`<div class="post-gallery"><div class="gallery-track">${p.images.map((src,i)=>`<button class="gallery-image" type="button" data-act="viewImage" data-id="${p.id}" data-index="${i}"><img src="${src}" alt="Post image ${i+1}"></button>`).join('')}</div><div class="gallery-meta"><span>Photos</span><span class="gallery-count">1/${p.images.length}</span></div></div>`:''}<div class="tg">${p.g.map(g=>`<b>${g}</b>`).join('')}</div>
+function parsePostTimestamp(value){
+ if(value===null||value===undefined||value==='')return null;
+ let raw=String(value).trim();
+ // SQLite CURRENT_TIMESTAMP is UTC but has no trailing timezone marker.
+ if(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw))raw=raw.replace(' ','T')+'Z';
+ const stamp=Date.parse(raw);
+ return Number.isFinite(stamp)?stamp:null;
+}
+function formatPostAge(stamp){
+ const elapsed=Math.max(0,Date.now()-stamp),minute=60000,hour=60*minute,day=24*hour;
+ if(elapsed<45*1000)return 'now';
+ if(elapsed<hour)return Math.max(1,Math.floor(elapsed/minute))+'m';
+ if(elapsed<day)return Math.max(1,Math.floor(elapsed/hour))+'h';
+ if(elapsed<7*day)return Math.max(1,Math.floor(elapsed/day))+'d';
+ const date=new Date(stamp),now=new Date();
+ const options={day:'numeric',month:'short'};
+ if(date.getFullYear()!==now.getFullYear())options.year='numeric';
+ return date.toLocaleDateString('en-IN',options)+' · '+date.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+}
+function postAuthorMeta(postItem){
+ const stamp=parsePostTimestamp(postItem.createdAt);
+ if(stamp===null)return nm(postItem.a,' · '+(postItem.w||''));
+ return nm(postItem.a)+'<time class="post-time" datetime="'+new Date(stamp).toISOString()+'" data-created-ms="'+stamp+'"> · '+esc(formatPostAge(stamp))+'</time>';
+}
+function refreshPostTimeLabels(){
+ document.querySelectorAll('time.post-time[data-created-ms]').forEach(element=>{
+  const stamp=Number(element.dataset.createdMs);
+  if(Number.isFinite(stamp))element.textContent=' · '+formatPostAge(stamp);
+ });
+}
+function post(p){if(p.rp){const o=S.posts.find(x=>x.id===p.rp);return o?`<div class="rpl">${IRP}You reposted</div>`+post(o):''}return `<article class="post${p.f?' fcp':''}">${av(p.a)}<div class="bd">${S.pin===p.id&&p.a==='you'?`<div class="fl">${IPIN}Pinned</div>`:''}${p.f?`<div class="fl">${ISTAR}Forecast</div>`:''}${postAuthorMeta(p)}${p.threadId?`<div class="thread-indicator">Thread · ${p.threadPart} of ${p.threadTotal}</div>`:''}<div class="txt">${esc(p.t)}</div>${qt(p.q)}${p.images?.length?`<div class="post-gallery"><div class="gallery-track">${p.images.map((src,i)=>`<button class="gallery-image" type="button" data-act="viewImage" data-id="${p.id}" data-index="${i}"><img src="${src}" alt="Post image ${i+1}"></button>`).join('')}</div><div class="gallery-meta"><span>Photos</span><span class="gallery-count">1/${p.images.length}</span></div></div>`:''}<div class="tg">${p.g.map(g=>`<b>${g}</b>`).join('')}</div>
 <div class="acts"><button class="post-comment-toggle" data-act="comments" data-id="${p.id}" aria-expanded="${S.commentOpen===String(p.id)}">${p.r||0} comments</button><span class="rpw"><button data-act="rpm" data-id="${p.id}" class="${S.rp.has(p.id)?'on2':''}" aria-haspopup="menu" aria-expanded="${S.menu===p.id}" aria-label="Repost or quote">${IRP}<span>${p.s||0}</span></button>${S.menu===p.id?`<div class="menu" role="menu"><button role="menuitem" data-act="rp" data-id="${p.id}">${IRP}${S.rp.has(p.id)?'Undo repost':'Repost'}</button><button role="menuitem" data-act="quote" data-id="${p.id}">${IQ}Quote</button></div>`:''}</span><button data-act="like" data-id="${p.id}" class="${S.liked.has(p.id)?'on':''}" aria-pressed="${S.liked.has(p.id)}">${IH}<span>${p.l||0}</span></button>${p.a==='you'&&S.role==='astrologer'&&!p.rp?`<button data-act="pin" data-id="${p.id}" class="${S.pin===p.id?'on2':''}" aria-pressed="${S.pin===p.id}" aria-label="Pin to profile">${IPIN}</button>`:''}</div>${commentsPanel(p)}${rahuReply(p)}</div></article>`}
 function topicOccurs(source,topic){
  const lower=source.toLowerCase(),needle=String(topic||'').toLowerCase();
@@ -1309,74 +1345,61 @@ const WESTERN_META=[['Sun','☉'],['Moon','☽'],['Mercury','☿'],['Venus','♀
 const norm360=x=>((x%360)+360)%360;
 const rad=x=>x*Math.PI/180;
 const deg=x=>x*180/Math.PI;
-function orbitalXYZ(el,d){
-  const N=rad(el.N[0]+el.N[1]*d),i=rad(el.i[0]+el.i[1]*d),w=rad(el.w[0]+el.w[1]*d);
-  const a=el.a[0]+(el.a[1]||0)*d,e=el.e[0]+(el.e[1]||0)*d,M=rad(norm360(el.M[0]+el.M[1]*d));
-  let E=M;
-  for(let k=0;k<8;k++) E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
-  const xv=a*(Math.cos(E)-e),yv=a*Math.sqrt(1-e*e)*Math.sin(E);
-  const v=Math.atan2(yv,xv),r=Math.hypot(xv,yv),vw=v+w;
-  return {x:r*(Math.cos(N)*Math.cos(vw)-Math.sin(N)*Math.sin(vw)*Math.cos(i)),
-          y:r*(Math.sin(N)*Math.cos(vw)+Math.cos(N)*Math.sin(vw)*Math.cos(i)),
-          z:r*Math.sin(vw)*Math.sin(i)};
+function lahiriAyanamsa(date){
+ // Mean Lahiri (Chitrapaksha): 24°12′09″ at 2025-01-01 00:00 UT,
+ // advancing at approximately 50.29 arcseconds per year.
+ const reference=24+12/60+9/3600;
+ const elapsedDays=(date.getTime()-Date.UTC(2025,0,1,0,0,0))/86400000;
+ return reference+elapsedDays*(50.29/(3600*365.2422));
 }
-const ORBITS={
- Mercury:{N:[48.3313,3.24587e-5],i:[7.0047,5e-8],w:[29.1241,1.01444e-5],a:[.387098,0],e:[.205635,5.59e-10],M:[168.6562,4.0923344368]},
- Venus:{N:[76.6799,2.46590e-5],i:[3.3946,2.75e-8],w:[54.8910,1.38374e-5],a:[.723330,0],e:[.006773,-1.302e-9],M:[48.0052,1.6021302244]},
- Earth:{N:[0,0],i:[0,0],w:[282.9404,4.70935e-5],a:[1,0],e:[.016709,-1.151e-9],M:[356.0470,.9856002585]},
- Mars:{N:[49.5574,2.11081e-5],i:[1.8497,-1.78e-8],w:[286.5016,2.92961e-5],a:[1.523688,0],e:[.093405,2.516e-9],M:[18.6021,.5240207766]},
- Jupiter:{N:[100.4542,2.76854e-5],i:[1.3030,-1.557e-7],w:[273.8777,1.64505e-5],a:[5.20256,0],e:[.048498,4.469e-9],M:[19.8950,.0830853001]},
- Saturn:{N:[113.6634,2.38980e-5],i:[2.4886,-1.081e-7],w:[339.3939,2.97661e-5],a:[9.55475,0],e:[.055546,-9.499e-9],M:[316.9670,.0334442282]},
- Uranus:{N:[74.0005,1.3978e-5],i:[.7733,1.9e-8],w:[96.6612,3.0565e-5],a:[19.18171,-1.55e-8],e:[.047318,7.45e-9],M:[142.5905,.011725806]},
- Neptune:{N:[131.7806,3.0173e-5],i:[1.77,-2.55e-7],w:[272.8461,-6.027e-6],a:[30.05826,3.313e-8],e:[.008606,2.15e-9],M:[260.2471,.005995147]},
- Pluto:{N:[110.30347,0],i:[17.14175,0],w:[113.76329,0],a:[39.48168677,0],e:[.24880766,0],M:[14.86205,.0039757]}
-};
+function meanLunarNode(date){
+ const jd=date.getTime()/86400000+2440587.5;
+ const T=(jd-2451545.0)/36525;
+ return norm360(125.04455501-1934.1361849*T+0.0020762*T*T+T*T*T/467410-T*T*T*T/60616000);
+}
 function tropicalLongitudes(date){
-  const jd=date.getTime()/86400000+2440587.5,d=jd-2451543.5;
-  const earth=orbitalXYZ(ORBITS.Earth,d),out={};
-  for(const name of Object.keys(ORBITS)){
-    if(name==='Earth')continue;
-    const p=orbitalXYZ(ORBITS[name],d);
-    out[name]=norm360(deg(Math.atan2(p.y-earth.y,p.x-earth.x)));
-  }
-  out.Sun=norm360(out.Earth===undefined?deg(Math.atan2(-earth.y,-earth.x)):out.Earth);
-  // Geocentric lunar orbit; low-order orbital solution.
-  const moon=orbitalXYZ({N:[125.1228,-.0529538083],i:[5.1454,0],w:[318.0634,.1643573223],a:[60.2666,0],e:[.0549,0],M:[115.3654,13.0649929509]},d);
-  out.Moon=norm360(deg(Math.atan2(moon.y,moon.x)));
-  const node=norm360(125.04452-.0529538083*d);
-  out.Rahu=node;out.Ketu=norm360(node+180);
-  return out;
+ const engine=window.Astronomy;
+ if(!engine?.GeoVector||!engine?.Ecliptic||!engine?.EclipticGeoMoon)throw new Error('Astronomy Engine did not load. Reload the page to calculate live transits.');
+ const out={};
+ const bodies=['Sun','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto'];
+ for(const name of bodies){
+  const vector=engine.GeoVector(engine.Body[name],date,true);
+  const ecliptic=engine.Ecliptic(vector);
+  out[name]=norm360(ecliptic.elon);
+ }
+ out.Moon=norm360(engine.EclipticGeoMoon(date).lon);
+ out.Rahu=meanLunarNode(date);
+ out.Ketu=norm360(out.Rahu+180);
+ return out;
 }
 function westernPositions(date){
-  const tropical=tropicalLongitudes(date);
-  const future=tropicalLongitudes(new Date(date.getTime()+86400000));
-  const bodies=[['Sun','Sun'],['Moon','Moon'],['Mercury','Mercury'],['Venus','Venus'],['Mars','Mars'],['Jupiter','Jupiter'],['Saturn','Saturn'],['Uranus','Uranus'],['Neptune','Neptune'],['Pluto','Pluto'],['North Node','Rahu'],['South Node','Ketu']];
-  const combustionLimits={Mercury:8.5,Venus:8.5,Mars:8.5,Jupiter:8.5,Saturn:8.5};
-  const sunLon=tropical.Sun;
-  return bodies.map(([name,key])=>{
-    const lon=norm360(tropical[key]),signIndex=Math.floor(lon/30),within=lon-signIndex*30;
-    const delta=norm180(norm360(future[key])-lon);
-    const retrograde=!['Sun','Moon','North Node','South Node'].includes(name)&&delta<0;
-    const combust=!!combustionLimits[name]&&Math.abs(norm180(lon-sunLon))<=combustionLimits[name];
-    return {name,lon,signIndex,degree:Math.floor(within),minute:Math.floor((within-Math.floor(within))*60),retrograde,combust};
-  });
+ const tropical=tropicalLongitudes(date);
+ const future=tropicalLongitudes(new Date(date.getTime()+86400000));
+ const bodies=[['Sun','Sun'],['Moon','Moon'],['Mercury','Mercury'],['Venus','Venus'],['Mars','Mars'],['Jupiter','Jupiter'],['Saturn','Saturn'],['Uranus','Uranus'],['Neptune','Neptune'],['Pluto','Pluto'],['North Node','Rahu'],['South Node','Ketu']];
+ const combustionLimits={Mercury:8.5,Venus:8.5,Mars:8.5,Jupiter:8.5,Saturn:8.5};
+ const sunLon=tropical.Sun;
+ return bodies.map(([name,key])=>{
+  const lon=norm360(tropical[key]),signIndex=Math.floor(lon/30),within=lon-signIndex*30;
+  const delta=norm180(future[key]-lon);
+  const retrograde=['North Node','South Node'].includes(name)||!['Sun','Moon'].includes(name)&&delta<0;
+  const combust=!!combustionLimits[name]&&Math.abs(norm180(lon-sunLon))<=combustionLimits[name];
+  return {name,lon,signIndex,degree:Math.floor(within),minute:Math.floor((within-Math.floor(within))*60),retrograde,combust};
+ });
 }
 function siderealPositions(date){
-  const tropical=tropicalLongitudes(date);
-  const years=(date.getTime()-Date.UTC(2000,0,1,12))/31557600000;
-  const ayanamsa=23.85675+years*.013968;
-  const names=['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Rahu','Ketu'];
-  const now=names.map(name=>({name,lon:norm360(tropical[name]-ayanamsa)}));
-  const future=tropicalLongitudes(new Date(date.getTime()+86400000));
-  const combustionLimits={Mercury:14,Venus:10,Mars:17,Jupiter:11,Saturn:15};
-  const sunLon=now.find(p=>p.name==='Sun').lon;
-  return now.map(p=>{
-    const signIndex=Math.floor(p.lon/30),within=p.lon-signIndex*30;
-    const delta=norm180(norm360(future[p.name]-ayanamsa)-p.lon);
-    const retrograde=!['Sun','Moon','Rahu','Ketu'].includes(p.name)&&delta<0;
-    const combust=!!combustionLimits[p.name]&&Math.abs(norm180(p.lon-sunLon))<=combustionLimits[p.name];
-    return {...p,signIndex,degree:Math.floor(within),minute:Math.floor((within-Math.floor(within))*60),retrograde,combust};
-  });
+ const tropical=tropicalLongitudes(date),future=tropicalLongitudes(new Date(date.getTime()+86400000));
+ const ayanamsa=lahiriAyanamsa(date),futureAyanamsa=lahiriAyanamsa(new Date(date.getTime()+86400000));
+ const names=['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Rahu','Ketu'];
+ const now=names.map(name=>({name,lon:norm360(tropical[name]-ayanamsa)}));
+ const combustionLimits={Mercury:14,Venus:10,Mars:17,Jupiter:11,Saturn:15};
+ const sunLon=now.find(p=>p.name==='Sun').lon;
+ return now.map(p=>{
+  const signIndex=Math.floor(p.lon/30),within=p.lon-signIndex*30;
+  const delta=norm180(norm360(future[p.name]-futureAyanamsa)-p.lon);
+  const retrograde=['Rahu','Ketu'].includes(p.name)||!['Sun','Moon'].includes(p.name)&&delta<0;
+  const combust=!!combustionLimits[p.name]&&Math.abs(norm180(p.lon-sunLon))<=combustionLimits[p.name];
+  return {...p,signIndex,degree:Math.floor(within),minute:Math.floor((within-Math.floor(within))*60),retrograde,combust};
+ });
 }
 function norm180(x){return x>180?x-360:x<-180?x+360:x}
 let currentPositions=[];
@@ -1401,6 +1424,25 @@ cityInput?.addEventListener('input',()=>{
       renderCityResults((data.results||[]).map(c=>({name:c.name,admin1:c.admin1||'',country:c.country||'',latitude:c.latitude,longitude:c.longitude,timezone:c.timezone||'UTC',label:[c.name,c.admin1,c.country].filter(Boolean).join(', ')})));
     }catch(e){cityResults.innerHTML='<div style="padding:10px 12px;font:12px var(--ui);color:var(--muted)">Could not search cities. Check your connection.</div>';cityResults.hidden=false}
   },280);
+});
+$('#useMyLocation')?.addEventListener('click',()=>{
+ const button=$('#useMyLocation'),status=$('#cityStatus');
+ if(!navigator.geolocation){if(status)status.textContent='Device location is not available in this browser.';return}
+ if(button){button.disabled=true;button.textContent='…'}
+ if(status)status.textContent='Getting your precise location…';
+ navigator.geolocation.getCurrentPosition(position=>{
+  const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){if(status)status.textContent='Device returned invalid coordinates.';return}
+  const city={name:'Current location',admin1:'',country:'',latitude,longitude,
+   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',label:'Current location',source:'device'};
+  saveCity(city,'device');
+  if(status)status.textContent='Using your device coordinates for the local Ascendant.';
+  if(button)button.textContent='⌖';
+ },error=>{
+  const messages={1:'Location permission was denied. Allow location access or search for your city.',2:'Your location could not be determined. Search for your city instead.',3:'Location request timed out. Try again or search for your city.'};
+  if(status)status.textContent=messages[error.code]||'Could not get your location.';
+  if(button)button.textContent='⌖';
+ },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 });
 cityResults?.addEventListener('click',e=>{
   const b=e.target.closest('[data-city-index]');if(!b)return;
@@ -1602,6 +1644,7 @@ $('#themeToggle')?.addEventListener('click',()=>setGrahaTheme(document.documentE
 setGrahaTheme(document.documentElement.dataset.theme||'light');
 async function restoreVaaniSession(){try{const response=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!response.ok)return;const result=await response.json();if(result.user?.id)window.cosmiSetAuthUser(result.user)}catch(e){}}
 restoreVaaniSession();
+setInterval(refreshPostTimeLabels,60000);
 loadCommunityFeed();
 loadCommunityQuestions();
 loadTrendingTopics();
