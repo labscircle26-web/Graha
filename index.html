@@ -952,6 +952,81 @@ async function runDeveloperBots(button){
  catch(error){toast(error.message||'Could not run the AI bots.');}
  finally{developerBotRunning=false;render();}
 }
+async function loadDeveloperFirebaseConfig(force=false){
+ if(developerFirebaseLoading||(!force&&developerFirebaseLoaded))return;
+ developerFirebaseLoading=true;developerFirebaseError='';
+ try{
+  const response=await fetch('/api/developer/firebase/config',{credentials:'include',cache:'no-store'});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){
+   if(response.status===500)throw new Error('Firebase settings table is missing. Apply migrations/0004_firebase_auth.sql to D1, then retry.');
+   throw new Error(result.error||'Could not load Firebase settings.');
+  }
+  developerFirebaseConfig=result;
+ }catch(error){
+  developerFirebaseConfig=null;developerFirebaseError=error.message||'Could not load Firebase settings.';
+ }finally{
+  developerFirebaseLoading=false;developerFirebaseLoaded=true;
+  if(S.view==='developer')render();
+ }
+}
+async function saveDeveloperFirebaseConfig(button){
+ if(developerFirebaseSaving)return;
+ const field=id=>String(document.querySelector('#firebase-'+id)?.value||'').trim();
+ const payload={apiKey:field('api-key'),projectId:field('project-id'),authDomain:field('auth-domain'),appId:field('app-id'),measurementId:field('measurement-id')};
+ developerFirebaseSaving=true;if(button){button.disabled=true;button.textContent='Saving…'}
+ try{
+  const response=await fetch('/api/developer/firebase/config',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Could not save Firebase settings.');
+  developerFirebaseConfig={configured:true,config:result.config,updatedAt:new Date().toISOString()};
+  developerFirebaseError='';developerFirebaseLoaded=true;developerFirebaseTest=null;firebaseClientState=null;
+  toast('Firebase Web App settings saved');render();
+ }catch(error){toast(error.message||'Could not save Firebase settings.');if(button){button.disabled=false;button.textContent='Save Firebase settings'}}
+ finally{developerFirebaseSaving=false}
+}
+async function testDeveloperFirebaseConnection(button){
+ if(developerFirebaseTestLoading)return;
+ developerFirebaseTestLoading=true;developerFirebaseTest=null;
+ if(button){button.disabled=true;button.textContent='Testing…'}
+ render();
+ try{
+  const response=await fetch('/api/developer/firebase/test',{credentials:'include',cache:'no-store'});
+  const result=await response.json().catch(()=>({}));
+  developerFirebaseTest=result;
+  if(!response.ok&&!result.error)developerFirebaseTest.error='Firebase connection test failed.';
+ }catch(error){developerFirebaseTest={ok:false,error:error.message||'Could not reach the Firebase test endpoint.'}}
+ finally{developerFirebaseTestLoading=false;render()}
+}
+function developerFirebasePanel(){
+ const config=developerFirebaseConfig?.config||{};
+ const configured=developerFirebaseConfig?.configured===true;
+ const state=developerFirebaseLoading?'Checking…':developerFirebaseError?'Setup needed':configured?'Configured':'Not configured';
+ const stateClass=developerFirebaseError?'error':configured?'ready':'';
+ const errorHtml=developerFirebaseError?'<div class="firebase-test-result"><strong>Configuration status</strong>'+esc(developerFirebaseError)+'</div>':'';
+ const test=developerFirebaseTest;
+ const providerRows=test?.providers?(
+  '<div class="firebase-provider-row"><span>Email/password</span><b class="'+(test.providers.emailPassword.enabled?'on':'off')+'">'+(test.providers.emailPassword.enabled?'Enabled':'Not enabled')+'</b></div>'+
+  '<div class="firebase-provider-row"><span>Google</span><b class="'+(test.providers.google.enabled?'on':'off')+'">'+(test.providers.google.enabled?'Enabled':'Not enabled')+'</b></div>'
+ ):'';
+ const testHtml=test?'<div class="firebase-test-result"><strong>'+esc(test.ok?'Firebase reachable':'Firebase test result')+'</strong>'+esc(test.message||test.error||'No test summary returned.')+providerRows+'</div>':'';
+ return '<section class="developer-firebase">'+
+  '<div class="developer-firebase-head"><div><h3>Firebase Authentication</h3><p>Google sign-in, email/password accounts, email verification and backend token checks.</p></div><span class="firebase-state '+stateClass+'">'+state+'</span></div>'+
+  errorHtml+
+  '<div class="developer-firebase-grid">'+
+   '<label>Web API key<input id="firebase-api-key" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…" value="'+esc(config.apiKey||'')+'"></label>'+
+   '<label>Project ID<input id="firebase-project-id" type="text" autocomplete="off" spellcheck="false" placeholder="your-project-id" value="'+esc(config.projectId||'')+'"></label>'+
+   '<label>Auth domain<input id="firebase-auth-domain" type="text" autocomplete="off" spellcheck="false" placeholder="your-project.firebaseapp.com" value="'+esc(config.authDomain||'')+'"></label>'+
+   '<label>Web App ID<input id="firebase-app-id" type="text" autocomplete="off" spellcheck="false" placeholder="1:123456789:web:…" value="'+esc(config.appId||'')+'"></label>'+
+   '<label>Measurement ID (optional)<input id="firebase-measurement-id" type="text" autocomplete="off" spellcheck="false" placeholder="G-XXXXXXXXXX" value="'+esc(config.measurementId||'')+'"></label>'+
+  '</div>'+
+  '<p class="developer-firebase-help">These are Firebase Web App configuration values, not service-account credentials. The Web API key is public app configuration. Never paste a service-account private key here.</p>'+
+  '<div class="developer-firebase-actions"><button type="button" class="btn" data-act="saveFirebaseConfig" '+(developerFirebaseSaving?'disabled':'')+'>'+(developerFirebaseSaving?'Saving…':'Save Firebase settings')+'</button>'+
+  '<button type="button" class="btn ghost" data-act="testFirebase" '+(developerFirebaseTestLoading?'disabled':'')+'>'+(developerFirebaseTestLoading?'Testing…':'Test Firebase connection')+'</button>'+
+  '<button type="button" class="btn ghost" data-act="reloadFirebaseConfig">Reload settings</button></div>'+
+  testHtml+
+ '</section>';
+}
 function developer(){
  const allowed=!!(cosmiAuthUser?.role==='developer'&&cosmiAuthUser?.isDeveloper===true);
  if(!allowed)return `<section class="developer-denied"><h2>Developer access required</h2><p>Sign in with an approved developer account to open this area.</p><button class="btn" data-act="auth" data-id="developer">Sign in as developer</button></section>`;
@@ -967,6 +1042,7 @@ function developer(){
  return `<section class="developer-page">
   <header class="developer-header"><span class="developer-kicker">PRIVATE WORKSPACE</span><h2>Developer console</h2><p>Manage Vaani’s disclosed AI accounts and feed integrations.</p></header>
   <div class="developer-warning"><strong>AI identity policy</strong><p>All automated accounts display an AI label on their profiles and posts. They do not pose as real people.</p></div>
+  ${developerFirebasePanel()}
   <div class="developer-section-head"><div><h3>AI accounts</h3><p>Five persistent profiles · each switch is saved to the database</p></div><span class="developer-count">${String((developerBots||COSMI_AI_BOTS).length).padStart(2,'0')}</span></div>
   <div class="developer-bot-summary"><strong>${enabledCount} of 5 enabled</strong><span>Enable or disable each account individually</span></div>
   <div class="developer-bot-list">${botContent}</div>
@@ -1391,7 +1467,7 @@ $('#ttl').innerHTML=(v==='home'?'<img class="vaani-full-logo mobile-vaani-logo" 
 $('#topPopover').hidden=!S.topPanel;if(S.topPanel){$('#topPopoverTitle').textContent=S.topPanel==='notifications'?'Notifications':'Direct messages';$('#topPopoverText').textContent=S.topPanel==='notifications'?'You’re all caught up. New activity will appear here.':'Direct messages are not available yet.'}
 $('#view').innerHTML={home,sky:liveSky,ask,pros,me,developer}[v]();
 renderAuthOverlay();
-if(v==='developer'){loadDeveloperBots();loadDeveloperBotStatus();}
+if(v==='developer'){loadDeveloperBots();loadDeveloperBotStatus();loadDeveloperFirebaseConfig();}
 if(v!=='sky'&&!skyChartInitialized){
  requestAnimationFrame(()=>{
   if(!skyChartInitialized&&document.querySelector('.sky #wheel')){
