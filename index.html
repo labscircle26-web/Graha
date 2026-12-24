@@ -570,6 +570,13 @@ select option{background:var(--surface);color:var(--ink)}
 .bot-activity-list{display:grid;gap:6px;margin-top:10px}.bot-activity-row{display:flex;gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:12px var(--ui)}
 .bot-activity-row strong{color:var(--ink)}.bot-activity-row span{color:var(--accent)}.bot-activity-row time{margin-left:auto;color:var(--muted);font-size:10px}
 @media(max-width:700px){.bot-activity-row{flex-wrap:wrap}.bot-activity-row time{width:100%;margin-left:0}}
+
+/* The composer shares .box styling; explicitly suppress its feed divider. */
+#view .box.composer-box{
+  border:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+}
 </style>
 </head>
 <body>
