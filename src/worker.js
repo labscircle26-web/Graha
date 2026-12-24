@@ -689,11 +689,13 @@ async function handleApi(request, env) {
     if (appId.length < 8 || appId.length > 180 || !/^[A-Za-z0-9:._-]+$/.test(appId)) return json({ error: 'Enter the Firebase Web App ID.' }, 400);
     if (measurementId && !/^G-[A-Z0-9]+$/.test(measurementId)) return json({ error: 'Measurement ID must look like G-XXXXXXXXXX.' }, 400);
     await query(sql, [
-      'INSERT INTO firebase_config (id, api_key, auth_domain, project_id, app_id, measurement_id, updated_by, updated_at) ' +
-      'VALUES (1, ', ', ', ', ', ', ', ', ', CURRENT_TIMESTAMP) ' +
-      'ON CONFLICT(id) DO UPDATE SET api_key = excluded.api_key, auth_domain = excluded.auth_domain, ' +
-      'project_id = excluded.project_id, app_id = excluded.app_id, measurement_id = excluded.measurement_id, ' +
-      'updated_by = excluded.updated_by, updated_at = CURRENT_TIMESTAMP'
+      'INSERT INTO firebase_config (id, api_key, auth_domain, project_id, app_id, measurement_id, updated_by, updated_at) VALUES (1, ',
+      ', ',
+      ', ',
+      ', ',
+      ', ',
+      ', ',
+      ', CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET api_key = excluded.api_key, auth_domain = excluded.auth_domain, project_id = excluded.project_id, app_id = excluded.app_id, measurement_id = excluded.measurement_id, updated_by = excluded.updated_by, updated_at = CURRENT_TIMESTAMP'
     ], apiKey, authDomain, projectId, appId, measurementId, access.user.id);
     return json({ ok: true, configured: true, config: publicFirebaseConfig({
       api_key: apiKey, auth_domain: authDomain, project_id: projectId, app_id: appId, measurement_id: measurementId
