@@ -1432,16 +1432,16 @@ $('#useMyLocation')?.addEventListener('click',()=>{
  if(status)status.textContent='Getting your precise location…';
  navigator.geolocation.getCurrentPosition(position=>{
   const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
-  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){if(status)status.textContent='Device returned invalid coordinates.';return}
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){if(status)status.textContent='Device returned invalid coordinates.';if(button){button.disabled=false;button.textContent='⌖'}return}
   const city={name:'Current location',admin1:'',country:'',latitude,longitude,
    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',label:'Current location',source:'device'};
   saveCity(city,'device');
   if(status)status.textContent='Using your device coordinates for the local Ascendant.';
-  if(button)button.textContent='⌖';
+  if(button){button.disabled=false;button.textContent='⌖'}
  },error=>{
   const messages={1:'Location permission was denied. Allow location access or search for your city.',2:'Your location could not be determined. Search for your city instead.',3:'Location request timed out. Try again or search for your city.'};
   if(status)status.textContent=messages[error.code]||'Could not get your location.';
-  if(button)button.textContent='⌖';
+  if(button){button.disabled=false;button.textContent='⌖'}
  },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 });
 cityResults?.addEventListener('click',e=>{
