@@ -385,22 +385,51 @@ async function createFirebaseSession(request, sql) {
 }
 
 async function testFirebaseProvider(config, request, providerId) {
-  const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=' + encodeURIComponent(config.api_key);
+  const apiKey = encodeURIComponent(config.api_key);
+  if (providerId === 'password') {
+    // Use a non-routable synthetic address so no real account is touched.
+    // A normal invalid-credential response proves the API key and password
+    // provider are enabled; OPERATION_NOT_ALLOWED means the provider is off.
+    const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + apiKey;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'graha-firebase-healthcheck@invalid.invalid',
+        password: 'ConnectionProbe-NotARealAccount-2026!',
+        returnSecureToken: true
+      })
+    });
+    const payload = await response.json().catch(() => ({}));
+    const message = String(payload.error?.message || '');
+    if (response.ok || /EMAIL_NOT_FOUND|INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD/i.test(message)) {
+      return { enabled: true, detail: 'Email/password provider is enabled.' };
+    }
+    if (/OPERATION_NOT_ALLOWED/i.test(message)) {
+      return { enabled: false, detail: 'Email/password provider is not enabled.' };
+    }
+    if (/API_KEY_INVALID|API_KEY_SERVICE_BLOCKED|PROJECT_NOT_FOUND|INVALID_PROJECT_ID/i.test(message)) {
+      throw new Error('Firebase rejected the API key or project configuration: ' + message);
+    }
+    return { enabled: false, detail: message || 'Email/password provider status could not be confirmed.' };
+  }
+
+  const endpoint = 'https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=' + apiKey;
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ providerId, continueUri: new URL(request.url).origin })
+    body: JSON.stringify({ providerId: 'google.com', continueUri: new URL(request.url).origin })
   });
   const payload = await response.json().catch(() => ({}));
   const message = String(payload.error?.message || '');
-  if (response.ok) return { enabled: true, detail: providerId + ' provider is enabled.' };
+  if (response.ok && payload.authUri) return { enabled: true, detail: 'Google provider is enabled.' };
   if (/OPERATION_NOT_ALLOWED|FEDERATED_USER_ID_ALREADY_LINKED|MISSING_OR_INVALID_NONCE/i.test(message)) {
-    return { enabled: false, detail: providerId + ' provider is not enabled or needs additional provider setup.' };
+    return { enabled: false, detail: 'Google provider is not enabled or needs additional provider setup.' };
   }
   if (/API_KEY_INVALID|API_KEY_SERVICE_BLOCKED|PROJECT_NOT_FOUND|INVALID_PROJECT_ID/i.test(message)) {
     throw new Error('Firebase rejected the API key or project configuration: ' + message);
   }
-  return { enabled: false, detail: message || 'Provider status could not be confirmed.' };
+  return { enabled: false, detail: message || 'Google provider status could not be confirmed.' };
 }
 
 async function testFirebaseConnection(request, sql) {
