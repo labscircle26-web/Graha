@@ -219,6 +219,8 @@ select option{background:var(--surface);color:var(--ink)}
 .city-picker #citySearch{padding-right:42px}
 .location-use{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--accent);font:700 20px var(--ui);cursor:pointer}
 .location-use:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sky-node-mode{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:3px 0 7px;font:500 11px var(--ui);color:var(--muted)}
+.sky-node-mode select{width:auto;min-width:112px;max-width:150px;flex:0 0 auto;padding:5px 30px 5px 12px;font-size:12px;min-height:32px}
 /* Worldwide location selector */
 .sky-controls{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px}.city-picker{position:relative;flex:1 1 auto;min-width:0;max-width:none;margin:0}
 #citySearch{display:block;width:100%;min-width:0;min-height:36px;padding:7px 13px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:999px;background:var(--bg);color:var(--ink);font:500 13px var(--ui)}
@@ -584,7 +586,7 @@ select option{background:var(--surface);color:var(--ink)}
 <div id="toast" role="status" aria-live="polite"></div><div id="imageViewer" class="image-viewer" hidden></div><button id="fab" data-act="fab" aria-label="New post" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><nav id="desktopNav" class="desktop-nav" aria-label="Desktop navigation"></nav><nav id="mobileNav" class="mobile-nav" aria-label="Mobile navigation"></nav>
 <main><div class="top"><h1 id="ttl"></h1><div class="top-actions"><button class="top-icon" type="button" data-act="topPanel" data-id="notifications" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></button><button class="top-icon" type="button" data-act="topPanel" data-id="messages" aria-label="Direct messages" title="Direct messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg></button><div class="seg" id="role" aria-label="Preview as"></div><div id="topPopover" class="top-popover" hidden><strong id="topPopoverTitle"></strong><p id="topPopoverText"></p></div></div></div><div id="view"></div></main>
 <aside>
-<div class="sky"><div class="skyhead"><h2>Today’s sky</h2><button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme">☼ Light</button></div><div class="sky-controls"><div class="city-picker"><input id="citySearch" type="search" placeholder="Search city worldwide…" aria-label="Search city worldwide" autocomplete="off"><button type="button" id="useMyLocation" class="location-use" title="Use device location" aria-label="Use device location">⌖</button><div id="cityResults" class="city-results" role="listbox" hidden></div></div><select id="chartStyle" aria-label="Chart style"><option value="north" selected>North Indian</option><option value="south">South Indian</option><option value="western">Western</option></select></div>
+<div class="sky"><div class="skyhead"><h2>Today’s sky</h2><button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme">☼ Light</button></div><div class="sky-controls"><div class="city-picker"><input id="citySearch" type="search" placeholder="Search city worldwide…" aria-label="Search city worldwide" autocomplete="off"><button type="button" id="useMyLocation" class="location-use" title="Use device location" aria-label="Use device location">⌖</button><div id="cityResults" class="city-results" role="listbox" hidden></div></div><select id="chartStyle" aria-label="Chart style"><option value="north" selected>North Indian</option><option value="south">South Indian</option><option value="western">Western</option></select><div class="sky-node-mode"><label for="nodeMode">Rahu/Ketu</label><select id="nodeMode" aria-label="Rahu and Ketu calculation"><option value="mean" selected>Mean node</option><option value="true">True node</option></select></div></div>
 <svg id="wheel" viewBox="0 0 240 240" role="img" aria-label="Live sidereal planetary chart"></svg>
 <div id="westernAspects" class="western-aspects" hidden></div>
 <ul id="planetPositions" aria-live="polite"></ul>
@@ -1330,6 +1332,7 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-post-tag]')){c
 
 // LIVE_SIDEREAL_ENGINE_V1
 let chartStyle='north';
+let chartNodeMode='mean';
 let selectedCity=null;
 let citySearchTimer=null;
 let skyRefreshTimer=null;
@@ -1357,6 +1360,18 @@ function meanLunarNode(date){
  const T=(jd-2451545.0)/36525;
  return norm360(125.04455501-1934.1361849*T+0.0020762*T*T+T*T*T/467410-T*T*T*T/60616000);
 }
+function trueLunarNode(date){
+ const engine=window.Astronomy;
+ if(!engine?.GeoMoonState||!engine?.Vector||!engine?.Ecliptic)throw new Error('True lunar node calculation is unavailable. Select Mean node or reload the page.');
+ const state=engine.GeoMoonState(date);
+ const position=engine.Ecliptic(new engine.Vector(state.x,state.y,state.z,state.t)).vec;
+ const velocity=engine.Ecliptic(new engine.Vector(state.vx,state.vy,state.vz,state.t)).vec;
+ // The ascending node is the intersection of the Moon's instantaneous
+ // orbital plane with the ecliptic; n = k × (r × v).
+ const hx=position.y*velocity.z-position.z*velocity.y;
+ const hy=position.z*velocity.x-position.x*velocity.z;
+ return norm360(deg(Math.atan2(hx,-hy)));
+}
 function tropicalLongitudes(date){
  const engine=window.Astronomy;
  if(!engine?.GeoVector||!engine?.Ecliptic||!engine?.EclipticGeoMoon)throw new Error('Astronomy Engine did not load. Reload the page to calculate live transits.');
@@ -1368,7 +1383,7 @@ function tropicalLongitudes(date){
   out[name]=norm360(ecliptic.elon);
  }
  out.Moon=norm360(engine.EclipticGeoMoon(date).lon);
- out.Rahu=meanLunarNode(date);
+ out.Rahu=chartNodeMode==='true'?trueLunarNode(date):meanLunarNode(date);
  out.Ketu=norm360(out.Rahu+180);
  return out;
 }
@@ -1521,7 +1536,7 @@ function updatePlanetPanel(){
     if(cityStatus)cityStatus.textContent='Choose a city to calculate its local Ascendant.';
   }
   const methodNote=$('#skyMethodNote');
-  if(methodNote)methodNote.textContent=western?'Western tropical zodiac · geocentric positions · major aspects · refreshed every 30 seconds.':'Approximate sidereal positions · refreshed every 30 seconds. Ascendant uses selected city coordinates.';
+  if(methodNote)methodNote.textContent=western?'Western tropical zodiac · geocentric positions · major aspects · refreshed every 30 seconds.':'Lahiri sidereal positions · '+(chartNodeMode==='true'?'true':'mean')+' lunar node · refreshed every 30 seconds. Ascendant uses selected city coordinates.';
   drawChart(chartStyle);
   renderWesternAspects();
 }
@@ -1639,6 +1654,18 @@ function drawChart(style){
   w.innerHTML=h;
 }
 $('#chartStyle')?.addEventListener('change',e=>{chartStyle=e.target.value;updatePlanetPanel()});
+const nodeModeInput=$('#nodeMode');
+try{
+ const savedNodeMode=localStorage.getItem('graha-node-mode');
+ if(savedNodeMode==='mean'||savedNodeMode==='true')chartNodeMode=savedNodeMode;
+}catch(e){}
+if(nodeModeInput)nodeModeInput.value=chartNodeMode;
+nodeModeInput?.addEventListener('change',e=>{
+ chartNodeMode=e.target.value==='true'?'true':'mean';
+ try{localStorage.setItem('graha-node-mode',chartNodeMode)}catch(error){}
+ updatePlanetPanel();
+});
+
 function setGrahaTheme(theme){document.documentElement.dataset.theme=theme;try{localStorage.setItem('graha-theme',theme)}catch(e){}const b=$('#themeToggle');if(b){b.textContent=theme==='dark'?'☼ Light':'☾ Dark';b.setAttribute('aria-label',theme==='dark'?'Switch to light theme':'Switch to dark theme')}const m=$('#browserThemeColor');if(m)m.content=theme==='dark'?'#120D1A':'#F7F4F9'}
 $('#themeToggle')?.addEventListener('click',()=>setGrahaTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
 setGrahaTheme(document.documentElement.dataset.theme||'light');
