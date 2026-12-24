@@ -581,6 +581,27 @@ select option{background:var(--surface);color:var(--ink)}
 @media(max-width:700px){.bot-activity-row{flex-wrap:wrap}.bot-activity-row time{width:100%;margin-left:0}}
 
 .post-time{display:inline-block;margin-left:5px;color:var(--muted);font:500 11px var(--ui);white-space:nowrap;vertical-align:1px}
+.auth-google-area{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
+.auth-google-area>span{font:500 11px var(--ui);color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.auth-google{flex:1;display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.auth-google:before{content:'G';display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#fff;color:#4285F4;font:700 14px Arial,sans-serif}
+.developer-firebase{margin:20px 0;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--line));border-radius:18px;background:color-mix(in srgb,var(--surface) 92%,var(--accent) 8%)}
+.developer-firebase-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
+.developer-firebase-head h3{margin:0;font:600 19px var(--body)}
+.developer-firebase-head p{margin:4px 0 0;color:var(--muted);font:12px var(--ui)}
+.firebase-state{font:600 11px var(--ui);border:1px solid var(--line);border-radius:999px;padding:5px 9px;white-space:nowrap;color:var(--muted)}
+.firebase-state.ready{border-color:#3c9569;color:#48bc80}
+.firebase-state.error{border-color:var(--rose);color:var(--rose)}
+.developer-firebase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.developer-firebase-grid label{display:grid;gap:5px;color:var(--muted);font:600 11px var(--ui)}
+.developer-firebase-grid input{width:100%;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px var(--ui)}
+.developer-firebase-help{margin:10px 0;color:var(--muted);font:11px/1.5 var(--ui)}
+.developer-firebase-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.firebase-test-result{margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:12px/1.5 var(--ui);color:var(--muted)}
+.firebase-test-result strong{display:block;color:var(--ink);margin-bottom:4px}
+.firebase-provider-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.firebase-provider-row .on{color:#48bc80}.firebase-provider-row .off{color:var(--rose)}
+@media(max-width:600px){.developer-firebase-grid{grid-template-columns:1fr}.developer-firebase-head{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -1162,7 +1183,157 @@ let cosmiAuthUser=null;
 let authModalOpen=false,authMode='signin',authFeedback='',authBusy=false;
 let developerBots=null,developerBotsLoading=false,developerBotsError='';
 let developerBotStatus=null,developerBotStatusLoading=false,developerBotRunning=false;
+let developerFirebaseConfig=null,developerFirebaseLoading=false,developerFirebaseError='',developerFirebaseLoaded=false;
+let developerFirebaseTest=null,developerFirebaseTestLoading=false,developerFirebaseSaving=false;
+let firebaseClientState=null,firebaseSdkPromise=null;
 const COSMI_AUTH_ENDPOINTS={signin:'/api/auth/sign-in',signup:'/api/auth/sign-up',guest:'/api/auth/guest',developer:'/api/developer/sign-in'};
+const FIREBASE_WEB_SDK_VERSION='13.5.1';
+const FIREBASE_MODULE_BASE='https://www.gstatic.com/firebasejs/'+FIREBASE_WEB_SDK_VERSION+'/';
+async function getFirebaseClient(){
+ const configResponse=await fetch('/api/firebase/config',{credentials:'same-origin',cache:'no-store'});
+ const configResult=await configResponse.json().catch(()=>({}));
+ if(!configResponse.ok)throw new Error(configResult.error||'Could not load Firebase configuration.');
+ if(!configResult.available||!configResult.config){
+  const error=new Error('Firebase is not configured yet. A developer must add the Firebase Web App settings in the Developer section.');
+  error.code='firebase/not-configured';throw error;
+ }
+ const config=configResult.config,configKey=JSON.stringify(config);
+ if(firebaseClientState?.configKey===configKey)return firebaseClientState;
+ if(!firebaseSdkPromise){
+  firebaseSdkPromise=Promise.all([
+   import(FIREBASE_MODULE_BASE+'firebase-app.js'),
+   import(FIREBASE_MODULE_BASE+'firebase-auth.js')
+  ]).catch(error=>{firebaseSdkPromise=null;throw new Error('Firebase SDK could not load. Check the network and allowed script domains.')});
+ }
+ const [appSdk,authSdk]=await firebaseSdkPromise;
+ if(firebaseClientState){
+  try{await firebaseClientState.authSdk.signOut(firebaseClientState.auth)}catch(e){}
+  try{await appSdk.deleteApp(firebaseClientState.app)}catch(e){}
+  firebaseClientState=null;
+ }
+ const appName='graha-firebase-auth';
+ const existing=appSdk.getApps().find(item=>item.name===appName);
+ const app=existing?await appSdk.deleteApp(existing).then(()=>appSdk.initializeApp(config,appName)):appSdk.initializeApp(config,appName);
+ const auth=authSdk.getAuth(app);
+ await authSdk.setPersistence(auth,authSdk.browserLocalPersistence);
+ firebaseClientState={app,auth,appSdk,authSdk,configKey,config};
+ return firebaseClientState;
+}
+async function syncFirebaseIdentity(firebaseUser,accountType='seeker',displayName=''){
+ if(!firebaseUser)throw new Error('Firebase did not return a signed-in user.');
+ const idToken=await firebaseUser.getIdToken();
+ const response=await fetch('/api/auth/firebase/session',{
+  method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({idToken,accountType,displayName:displayName||firebaseUser.displayName||''})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Firebase verified the account, but Vaani could not create its app session.');
+ if(!result.user?.id)throw new Error('The server did not return a valid Firebase account session.');
+ authBusy=false;authModalOpen=false;authFeedback='';
+ window.cosmiSetAuthUser(result.user);
+ return result.user;
+}
+function firebaseErrorMessage(error){
+ const code=String(error?.code||'');
+ const messages={
+  'auth/email-already-in-use':'That email already has a Firebase account. Choose Sign in.',
+  'auth/invalid-email':'Enter a valid email address.',
+  'auth/weak-password':'Choose a stronger password (at least 8 characters).',
+  'auth/invalid-credential':'Email or password is incorrect.',
+  'auth/user-disabled':'This Firebase account has been disabled.',
+  'auth/too-many-requests':'Too many attempts. Wait a little and try again.',
+  'auth/popup-closed-by-user':'Google sign-in was closed before it finished.',
+  'auth/popup-blocked':'The browser blocked the Google sign-in window. Try again.',
+  'auth/unauthorized-domain':'This website domain is not authorized in Firebase Authentication.',
+  'auth/operation-not-allowed':'Enable Email/Password or Google in Firebase Authentication → Sign-in method.',
+  'auth/network-request-failed':'Could not reach Firebase. Check your internet connection.',
+  'auth/invalid-api-key':'The Firebase Web API key is invalid. Check Developer → Firebase Authentication.',
+  'auth/configuration-not-found':'Firebase Authentication is not enabled for this project.'
+ };
+ return messages[code]||error?.message||'Firebase authentication failed.';
+}
+async function firebaseEmailSignup(payload){
+ const client=await getFirebaseClient(),authSdk=client.authSdk;
+ if(payload.password.length<8)throw new Error('Choose a password with at least 8 characters.');
+ const credential=await authSdk.createUserWithEmailAndPassword(client.auth,payload.email,payload.password);
+ if(payload.name)await authSdk.updateProfile(credential.user,{displayName:payload.name});
+ await authSdk.sendEmailVerification(credential.user,{url:window.location.origin+window.location.pathname,handleCodeInApp:false});
+ await authSdk.signOut(client.auth);
+ authMode='signin';authBusy=false;
+ authFeedback='Verification email sent to '+payload.email+'. Verify the address, then return here to sign in.';
+ renderAuthOverlay();
+}
+async function firebaseEmailSignin(payload){
+ const client=await getFirebaseClient();
+ const credential=await client.authSdk.signInWithEmailAndPassword(client.auth,payload.email,payload.password);
+ if(!credential.user.emailVerified){
+  try{await client.authSdk.sendEmailVerification(credential.user)}catch(e){}
+  await client.authSdk.signOut(client.auth);
+  throw new Error('Verify your email first. We sent a fresh verification link to '+payload.email+'.');
+ }
+ await syncFirebaseIdentity(credential.user,'seeker',credential.user.displayName||'');
+}
+async function legacyPasswordSignin(payload){
+ const response=await fetch('/api/auth/sign-in',{
+  method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Email or password is incorrect.');
+ if(!result.user?.id)throw new Error('The server did not return a valid account session.');
+ authBusy=false;authModalOpen=false;authFeedback='';
+ window.cosmiSetAuthUser(result.user);
+}
+async function startFirebaseGoogleSignin(mode){
+ const client=await getFirebaseClient(),authSdk=client.authSdk;
+ const provider=new authSdk.GoogleAuthProvider();
+ provider.setCustomParameters({prompt:'select_account'});
+ const mobile=window.matchMedia?.('(max-width: 700px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ if(mobile){
+  try{sessionStorage.setItem('graha-firebase-redirect-mode',mode)}catch(e){}
+  await authSdk.signInWithRedirect(client.auth,provider);
+  return;
+ }
+ try{
+  const result=await authSdk.signInWithPopup(client.auth,provider);
+  const accountType=mode==='signup'&&document.querySelector('#authForm [name="accountType"]')?.value==='astrologer'?'astrologer':'seeker';
+  await syncFirebaseIdentity(result.user,accountType,result.user.displayName||'');
+ }catch(error){
+  if(error?.code==='auth/popup-blocked'){
+   try{sessionStorage.setItem('graha-firebase-redirect-mode',mode)}catch(e){}
+   await authSdk.signInWithRedirect(client.auth,provider);return;
+  }
+  throw error;
+ }
+}
+async function resumeFirebaseAuth(){
+ let redirectMode='';
+ try{redirectMode=sessionStorage.getItem('graha-firebase-redirect-mode')||''}catch(e){}
+ try{
+  const client=await getFirebaseClient();
+  const redirect=await client.authSdk.getRedirectResult(client.auth);
+  const sessionResponse=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});
+  const sessionResult=await sessionResponse.json().catch(()=>({}));
+  const user=redirect?.user||(!sessionResult.user?.id?client.auth.currentUser:null);
+  if(user?.emailVerified){
+   if(redirectMode)try{sessionStorage.removeItem('graha-firebase-redirect-mode')}catch(e){}
+   await syncFirebaseIdentity(user,'seeker',user.displayName||'');
+  }else if(redirectMode){
+   try{sessionStorage.removeItem('graha-firebase-redirect-mode')}catch(e){}
+   throw new Error('Google sign-in did not return a verified account. Try again.');
+  }
+ }catch(error){
+  if(redirectMode){try{sessionStorage.removeItem('graha-firebase-redirect-mode')}catch(e){}toast(firebaseErrorMessage(error))}
+ }
+}
+async function signOutFirebaseSilently(){
+ try{
+  if(firebaseClientState)await firebaseClientState.authSdk.signOut(firebaseClientState.auth);
+  else{
+   const client=await getFirebaseClient();
+   await client.authSdk.signOut(client.auth);
+  }
+ }catch(e){}
+}
 function authOverlay(){
  const signup=authMode==='signup',developerMode=authMode==='developer',guestMode=authMode==='guest';
  const title=developerMode?'Developer access':guestMode?'Continue as guest':signup?'Create your account':'Sign in';
@@ -1180,6 +1351,7 @@ function authOverlay(){
  (guestMode?'':'<label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label><label>Password<input name="password" type="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" placeholder="'+(signup?'At least 8 characters':'Your password')+'" required></label>')+
  '<button class="btn auth-submit" type="submit" '+(authBusy?'disabled':'')+'>'+(authBusy?'Please wait…':developerMode?'Sign in as developer':guestMode?'Continue as guest':signup?'Create account':'Sign in')+'</button>'+
  '<p class="auth-feedback" id="authFeedback" role="status" aria-live="polite">'+esc(authFeedback||(developerMode?'Developer access requires a server-approved developer account.':''))+'</p></form>'+
+ (guestMode||developerMode?'':'<div class="auth-google-area"><span>or</span><button type="button" class="btn ghost auth-google" data-act="firebase-google">Continue with Google</button></div>')+
  '<p class="auth-foot">'+(guestMode?'Guest access lasts 7 days. Guests can like posts, view profiles and contact astrologers, but cannot publish, comment or write.':'Your password is sent only to the secure sign-in endpoint. Vaani does not store it in the browser.')+'</p></section></div>';
 }
 function renderAuthOverlay(){const root=$('#authRoot');if(root)root.innerHTML=authModalOpen?authOverlay():''}
@@ -1250,8 +1422,16 @@ document.addEventListener('click',e=>{
  const a=b.dataset.act,id=b.dataset.id;
  if(a==='auth'){authModalOpen=true;authMode=['developer','guest'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
  if(a==='auth-close'){authModalOpen=false;authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
-  if(a==='signout'){fetch('/api/auth/sign-out',{method:'POST',credentials:'include'}).finally(()=>{authModalOpen=false;window.cosmiSetAuthUser(null);toast('Signed out')});e.stopImmediatePropagation();return}
+  if(a==='signout'){Promise.all([fetch('/api/auth/sign-out',{method:'POST',credentials:'include'}),signOutFirebaseSilently()]).finally(()=>{authModalOpen=false;window.cosmiSetAuthUser(null);toast('Signed out')});e.stopImmediatePropagation();return}
  if(a==='auth-mode'){authMode=['signin','signup','guest','developer'].includes(id)?id:'signin';authFeedback='';authBusy=false;render();e.stopImmediatePropagation();return}
+ if(a==='firebase-google'){
+  const mode=authMode;authBusy=true;authFeedback='Opening Google sign-in…';renderAuthOverlay();
+  startFirebaseGoogleSignin(mode).catch(error=>{authBusy=false;authFeedback=firebaseErrorMessage(error);renderAuthOverlay()});
+  e.stopImmediatePropagation();return;
+ }
+ if(a==='saveFirebaseConfig'){e.stopImmediatePropagation();saveDeveloperFirebaseConfig(b);return}
+ if(a==='testFirebase'){e.stopImmediatePropagation();testDeveloperFirebaseConnection(b);return}
+ if(a==='reloadFirebaseConfig'){developerFirebaseConfig=null;developerFirebaseLoaded=false;developerFirebaseTest=null;loadDeveloperFirebaseConfig(true);e.stopImmediatePropagation();return}
  if(a==='reloadBots'){developerBots=null;loadDeveloperBots(true);e.stopImmediatePropagation();return}
  if(a==='refreshBotStatus'){developerBotStatus=null;loadDeveloperBotStatus(true);e.stopImmediatePropagation();return}
  if(a==='runBots'){e.stopImmediatePropagation();runDeveloperBots(b);return}
@@ -1286,6 +1466,21 @@ document.addEventListener('submit',async e=>{
  const button=form.querySelector('.auth-submit');if(button){button.disabled=true;button.textContent='Please wait…'}
  const status=$('#authFeedback');if(status)status.textContent='';
  try{
+  if(mode==='signup'){
+   await firebaseEmailSignup(payload);
+   return;
+  }
+  if(mode==='signin'){
+   try{
+    await firebaseEmailSignin(payload);
+    return;
+   }catch(firebaseError){
+    const fallbackCodes=['firebase/not-configured','auth/user-not-found','auth/invalid-credential','auth/operation-not-allowed','auth/configuration-not-found'];
+    if(!fallbackCodes.includes(String(firebaseError?.code||'')))throw firebaseError;
+    await legacyPasswordSignin(payload);
+    return;
+   }
+  }
   const endpoint=(window.COSMI_AUTH_ENDPOINTS||COSMI_AUTH_ENDPOINTS)[mode];
   const response=await fetch(endpoint,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>({}));
@@ -1296,14 +1491,14 @@ document.addEventListener('submit',async e=>{
   const user=result.user||null;
   if(!user||!user.id)throw new Error('The server did not return a valid account session.');
   if(mode==='developer'&&!(user.role==='developer'&&user.isDeveloper===true))throw new Error('This account does not have developer access.');
-   if(mode==='guest'&&user.isGuest!==true)throw new Error('The server did not create a guest session.');
+  if(mode==='guest'&&user.isGuest!==true)throw new Error('The server did not create a guest session.');
   if(mode!=='developer'&&user.role==='developer')throw new Error('Use the Developer tab for developer accounts.');
   authBusy=false;authModalOpen=false;authFeedback='';
   window.cosmiSetAuthUser(user);
  }catch(error){
   authBusy=false;
-  const statusNode=$('#authFeedback');if(statusNode)statusNode.textContent=error.message||'Could not connect to the authentication service.';
-  const submit=form.querySelector('.auth-submit');if(submit){submit.disabled=false;submit.textContent=mode==='developer'?'Sign in as developer':mode==='signup'?'Create account':'Sign in'}
+  const statusNode=$('#authFeedback');if(statusNode)statusNode.textContent=error.code?firebaseErrorMessage(error):(error.message||'Could not connect to the authentication service.');
+  const submit=form.querySelector('.auth-submit');if(submit){submit.disabled=false;submit.textContent=mode==='developer'?'Sign in as developer':mode==='signup'?'Create account':mode==='guest'?'Continue as guest':'Sign in'}
  }
 });
 
@@ -1674,7 +1869,7 @@ function setGrahaTheme(theme){document.documentElement.dataset.theme=theme;try{l
 $('#themeToggle')?.addEventListener('click',()=>setGrahaTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
 setGrahaTheme(document.documentElement.dataset.theme||'light');
 async function restoreVaaniSession(){try{const response=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!response.ok)return;const result=await response.json();if(result.user?.id)window.cosmiSetAuthUser(result.user)}catch(e){}}
-restoreVaaniSession();
+restoreVaaniSession().finally(()=>resumeFirebaseAuth());
 setInterval(refreshPostTimeLabels,60000);
 loadCommunityFeed();
 loadCommunityQuestions();
